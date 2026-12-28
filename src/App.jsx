@@ -1,6 +1,11 @@
-import React from 'react';
-import React from 'react';
 
+import React from 'react';
+import FlyerEditor from './FlyerEditor.function App() 
+const [showEditor, setShowEditor] = React.useState(false);
+
+if (showEditor) {
+  return <FlyerEditor />;
+}{';
 const services = [
   {
     icon: '🎨',
@@ -77,7 +82,22 @@ function App() {
           </div>
         </section>
 
-        <section className="studio-section">
+        <button
+  onClick={() => setShowEditor(true)}
+  style={{
+    background: '#087bff',
+    color: 'white',
+    padding: '16px 28px',
+    border: 'none',
+    borderRadius: '8px',
+    fontSize: '16px',
+    fontWeight: 'bold',
+    cursor: 'pointer',
+    margin: '20px'
+  }}
+>
+  OPEN FLYER DESIGN STUDIO
+</button>
           <h2>YOUR CREATIVE JOURNEY STARTS HERE</h2>
           <p>
             Turn your ideas into powerful marketing designs.
