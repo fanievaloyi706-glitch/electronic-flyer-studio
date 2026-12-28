@@ -1,11 +1,7 @@
 
 import React from 'react';
-import FlyerEditor from './FlyerEditor.function App() 
-const [showEditor, setShowEditor] = React.useState(false);
+import FlyerEditor from './FlyerEditor';
 
-if (showEditor) {
-  return <FlyerEditor />;
-}{';
 const services = [
   {
     icon: '🎨',
@@ -35,8 +31,15 @@ const services = [
 ];
 
 function App() {
+  const [showEditor, setShowEditor] = React.useState(false);
+
+  if (showEditor) {
+    return <FlyerEditor />;
+  }
+
   return (
     <div className="app">
+
       <header className="navbar">
         <h2>EF STUDIO</h2>
         <a href="#services">Services</a>
