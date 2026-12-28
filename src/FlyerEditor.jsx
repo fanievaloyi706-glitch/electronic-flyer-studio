@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react';
-function FlyerEditor() {
+function FlyerEditor({ onBack }) {
   const canvasRef = useRef(null);
 
   const [business, setBusiness] = useState('YOUR BUSINESS');
@@ -126,120 +126,72 @@ function FlyerEditor() {
   }
 
   return (
-    <div style={{
-      background: '#050914',
-      color: 'white',
-      minHeight: '100vh',
-      padding: '25px',
-      fontFamily: 'Arial'
-    }}>
-      <h1 style={{ color: '#00c8ff' }}>
-        EF DESIGN STUDIO
-      </h1>
+    <div className="studio-page">
+      <header className="studio-header">
+        <button type="button" className="studio-back" onClick={onBack}>← Back to studio</button>
+        <a className="brand" href="/" aria-label="Electronic Flyer Studio home">
+          <span className="brand-mark">EF</span>
+          <span>Electronic <b>Flyer Studio</b></span>
+        </a>
+        <button type="button" className="download-button" onClick={downloadFlyer}>
+          Download <span>↓</span>
+        </button>
+      </header>
 
-      <p>Create your own promotional flyer.</p>
+      <main className="studio-workspace">
+        <aside className="editor-panel">
+          <div className="editor-heading">
+            <p className="eyebrow"><span /> Flyer builder</p>
+            <h1>Make it yours.</h1>
+          </div>
 
-      <div style={{
-        display: 'grid',
-        gap: '15px',
-        maxWidth: '650px',
-        margin: '25px auto'
-      }}>
-        <label>Business name</label>
-        <input
-          value={business}
-          onChange={e => setBusiness(e.target.value)}
-          placeholder="Enter business name"
-        />
+          <div className="editor-fields">
+            <label>
+              <span>Business name</span>
+              <input value={business} onChange={e => setBusiness(e.target.value)} placeholder="Your business" />
+            </label>
+            <label>
+              <span>Headline</span>
+              <input value={headline} onChange={e => setHeadline(e.target.value)} placeholder="Special offer!" />
+            </label>
+            <label>
+              <span>Promotion details</span>
+              <textarea value={details} onChange={e => setDetails(e.target.value)} placeholder="Describe your offer" rows="4" />
+            </label>
+            <label>
+              <span>Contact details</span>
+              <input value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone or website" />
+            </label>
+            <div className="editor-row">
+              <label>
+                <span>Accent colour</span>
+                <span className="colour-control">
+                  <input type="color" value={color} onChange={e => setColor(e.target.value)} />
+                  <b>{color.toUpperCase()}</b>
+                </span>
+              </label>
+            </div>
+            <label className="upload-control">
+              <span>Business photograph</span>
+              <span className="upload-box">
+                <b>{photo ? 'Change image' : 'Upload image'}</b>
+                <small>{photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}</small>
+                <input type="file" accept="image/*" onChange={uploadPhoto} />
+              </span>
+            </label>
+          </div>
+        </aside>
 
-        <label>Flyer headline</label>
-        <input
-          value={headline}
-          onChange={e => setHeadline(e.target.value)}
-          placeholder="Enter your headline"
-        />
-
-        <label>Promotion details</label>
-        <textarea
-          value={details}
-          onChange={e => setDetails(e.target.value)}
-          placeholder="Describe your offer"
-          rows="3"
-        />
-
-        <label>Contact message</label>
-        <input
-          value={contact}
-          onChange={e => setContact(e.target.value)}
-          placeholder="Enter contact details"
-        />
-
-        <label>Choose background colour</label>
-        <input
-          type="color"
-          value={color}
-          onChange={e => setColor(e.target.value)}
-          style={{ width: '100%', height: '55px' }}
-        />
-
-        <label>Upload your business photograph</label>
-        <input
-          type="file"
-          accept="image/*"
-          onChange={uploadPhoto}
-        />
-      </div>
-
-      <h2 style={{ color: '#00c8ff', textAlign: 'center' }}>
-        LIVE FLYER PREVIEW
-      </h2>
-
-      <canvas
-        ref={canvasRef}
-        width="1080"
-        height="1350"
-        style={{
-          display: 'block',
-          width: '100%',
-          maxWidth: '420px',
-          height: 'auto',
-          margin: '20px auto',
-          borderRadius: '12px'
-        }}
-      />
-
-      <button
-        onClick={downloadFlyer}
-        style={{
-          display: 'block',
-          margin: '20px auto',
-          padding: '17px 30px',
-          background: '#087bff',
-          color: 'white',
-          border: 'none',
-          borderRadius: '8px',
-          fontWeight: 'bold',
-          fontSize: '16px'
-        }}
-      >
-        DOWNLOAD MY FLYER
-      </button>
-
-      <p style={{ textAlign: 'center' }}>
-        Need professional assistance?
-      </p>
-
-      <a
-        href="https://wa.me/27624068252"
-        style={{
-          display: 'block',
-          textAlign: 'center',
-          color: '#00c8ff',
-          padding: '15px'
-        }}
-      >
-        ORDER THROUGH WHATSAPP
-      </a>
+        <section className="preview-panel" aria-label="Live flyer preview">
+          <div className="preview-toolbar">
+            <span>Live preview</span>
+            <span>1080 × 1350 px</span>
+          </div>
+          <div className="canvas-shell">
+            <canvas ref={canvasRef} width="1080" height="1350" />
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
