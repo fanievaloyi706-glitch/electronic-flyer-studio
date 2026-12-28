@@ -46,16 +46,22 @@ function App() {
       </header>
 
       <main>
+
         <section className="hero">
-          <p className="tagline">YOUR BRAND. OUR CREATIVITY.</p>
+          <p className="tagline">
+            YOUR BRAND. OUR CREATIVITY.
+          </p>
+
           <h1>
             ELECTRONIC
             <span> FLYER STUDIO</span>
           </h1>
+
           <p>
             Your all-in-one creative platform for digital
             advertising, branding and online marketing.
           </p>
+
           <a className="order-button" href="#services">
             EXPLORE OUR SERVICES
           </a>
@@ -63,12 +69,18 @@ function App() {
 
         <section id="services" className="services">
           <h2>OUR MARKETING SOLUTIONS</h2>
+
           <div className="service-grid">
             {services.map((service) => (
               <div className="service-card" key={service.title}>
-                <div className="service-icon">{service.icon}</div>
+                <div className="service-icon">
+                  {service.icon}
+                </div>
+
                 <h3>{service.title}</h3>
+
                 <p>{service.description}</p>
+
                 <a
                   className="service-link"
                   href={`https://wa.me/27624068252?text=${encodeURIComponent(
@@ -85,27 +97,34 @@ function App() {
           </div>
         </section>
 
-        <button
-  onClick={() => setShowEditor(true)}
-  style={{
-    background: '#087bff',
-    color: 'white',
-    padding: '16px 28px',
-    border: 'none',
-    borderRadius: '8px',
-    fontSize: '16px',
-    fontWeight: 'bold',
-    cursor: 'pointer',
-    margin: '20px'
-  }}
->
-  OPEN FLYER DESIGN STUDIO
-</button>
+        <section className="creative-journey">
+
           <h2>YOUR CREATIVE JOURNEY STARTS HERE</h2>
+
           <p>
             Turn your ideas into powerful marketing designs.
             Let us help your business stand out.
           </p>
+
+          <button
+            onClick={() => setShowEditor(true)}
+            style={{
+              background: '#087bff',
+              color: 'white',
+              padding: '16px 28px',
+              border: 'none',
+              borderRadius: '8px',
+              fontSize: '16px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              margin: '20px'
+            }}
+          >
+            OPEN FLYER DESIGN STUDIO
+          </button>
+
+          <br />
+
           <a
             className="order-button"
             href="https://wa.me/27624068252"
@@ -114,7 +133,9 @@ function App() {
           >
             CONTACT OUR STUDIO
           </a>
+
         </section>
+
       </main>
 
       <footer>
@@ -123,6 +144,7 @@ function App() {
         <p>WhatsApp: 062 406 8252</p>
         <p>© 2026 Electronic Flyer Studio</p>
       </footer>
+
     </div>
   );
 }
