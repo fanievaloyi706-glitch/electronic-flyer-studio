@@ -1,6 +1,5 @@
 
-import React, { useEffect, useRef, useState } from 'react';
-
+import { useEffect, useRef, useState } from 'react';
 function FlyerEditor() {
   const canvasRef = useRef(null);
 
