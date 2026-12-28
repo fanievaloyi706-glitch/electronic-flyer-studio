@@ -1,75 +1,96 @@
 
 import React from 'react';
 
-function App() {
-  const services = [
-    {
-      icon: '🎨',
-      title: 'Digital Flyers',
-      description: 'Professional digital flyers and posters for your business.'
-    },
-    {
-      icon: '📱',
-      title: 'Social Media Ads',
-      description: 'Creative advertisements for Facebook, Instagram and TikTok.'
-    },
-    {
-      icon: '🚀',
-      title: 'Business Promotion',
-      description: 'Promote your business and reach more customers.'
-    },
-    {
-      icon: '✨',
-      title: 'Branding & Design',
-      description: 'Build a strong and memorable business identity.'
-    }
-  ];
+const services = [
+  {
+    icon: '🎨',
+    title: 'Digital Flyers & Posters',
+    description: 'Create professional promotional flyers and posters.'
+  },
+  {
+    icon: '📱',
+    title: 'Social Media Advertising',
+    description: 'Create advertising content for Facebook, Instagram and TikTok.'
+  },
+  {
+    icon: '🚀',
+    title: 'Business Promotion',
+    description: 'Promote your business, products and services.'
+  },
+  {
+    icon: '✨',
+    title: 'Branding & Graphic Design',
+    description: 'Create logos, business cards and professional brand identities.'
+  },
+  {
+    icon: '📈',
+    title: 'Online Marketing',
+    description: 'Plan campaigns and grow your online presence.'
+  }
+];
 
+function App() {
   return (
     <div className="app">
       <header className="navbar">
         <h2>EF STUDIO</h2>
-        <a href="#services">Our Services</a>
+        <a href="#services">Services</a>
       </header>
 
       <main>
         <section className="hero">
           <p className="tagline">YOUR BRAND. OUR CREATIVITY.</p>
-
           <h1>
             ELECTRONIC
             <span> FLYER STUDIO</span>
           </h1>
-
           <p>
-            Powerful digital designs and online marketing
-            solutions to grow your business.
+            Your all-in-one creative platform for digital
+            advertising, branding and online marketing.
           </p>
+          <a className="order-button" href="#services">
+            EXPLORE OUR SERVICES
+          </a>
+        </section>
 
+        <section id="services" className="services">
+          <h2>OUR MARKETING SOLUTIONS</h2>
+          <div className="service-grid">
+            {services.map((service) => (
+              <div className="service-card" key={service.title}>
+                <div className="service-icon">{service.icon}</div>
+                <h3>{service.title}</h3>
+                <p>{service.description}</p>
+                <a
+                  className="service-link"
+                  href={`https://wa.me/27624068252?text=${encodeURIComponent(
+                    'Hello Electronic Flyer Studio. I am interested in ' +
+                    service.title
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  GET STARTED →
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="studio-section">
+          <h2>YOUR CREATIVE JOURNEY STARTS HERE</h2>
+          <p>
+            Turn your ideas into powerful marketing designs.
+            Let us help your business stand out.
+          </p>
           <a
             className="order-button"
             href="https://wa.me/27624068252"
             target="_blank"
             rel="noreferrer"
           >
-            ORDER ON WHATSAPP
+            CONTACT OUR STUDIO
           </a>
-        </section>
-
-        <section id="services" className="services">
-          <h2>OUR CREATIVE SERVICES</h2>
-
-          <div className="service-grid">
-            {services.map((service, index) => (
-              <div className="service-card" key={index}>
-                <div className="service-icon">
-                  {service.icon}
-                </div>
-                <h3>{service.title}</h3>
-                <p>{service.description}</p>
-              </div>
-            ))}
-          </div>
         </section>
       </main>
 
