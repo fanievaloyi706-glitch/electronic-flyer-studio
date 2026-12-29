@@ -2,6 +2,9 @@
 import React from 'react';
 import FlyerEditor from './FlyerEditor';
 
+const SUPABASE_URL =
+  'https://cyiwigesulxlcjbkslkb.supabase.co';
+
 const services = [
   {
     icon: '01',
@@ -45,7 +48,74 @@ function App() {
     'Social Media Advertising'
   );
   const [brief, setBrief] = React.useState('');
-  const [requestReady, setRequestReady] = React.useState(false);
+  const [isGenerating, setIsGenerating] = React.useState(false);
+  const [aiResult, setAiResult] = React.useState('');
+  const [aiError, setAiError] = React.useState('');
+
+  const generateMarketingContent = async () => {
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+    if (!anonKey) {
+      setAiError(
+        'The Supabase public key has not been configured yet. Please complete the website setup.'
+      );
+      return;
+    }
+
+    if (!brief.trim()) {
+      setAiError('Please describe your project first.');
+      return;
+    }
+
+    setIsGenerating(true);
+    setAiError('');
+    setAiResult('');
+
+    try {
+      const response = await fetch(
+        `${SUPABASE_URL}/functions/v1/ai-marketing-assistant`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': anonKey,
+            'Authorization': `Bearer ${anonKey}`
+          },
+          body: JSON.stringify({
+            prompt:
+              `Service: ${selectedService}\n\n` +
+              `Client project brief: ${brief.trim()}\n\n` +
+              'Create professional, persuasive marketing content for this project. ' +
+              'Use clear headings and a strong call to action. ' +
+              'Do not invent prices, contact details, product features or business facts. ' +
+              'If important information is missing, use clearly marked placeholders.'
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || 'The AI assistant could not complete your request.'
+        );
+      }
+
+      if (!data.content) {
+        throw new Error('The AI returned an empty response. Please try again.');
+      }
+
+      setAiResult(data.content);
+    } catch (error) {
+      setAiError(
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.'
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   if (showEditor) {
     return <FlyerEditor onBack={() => setShowEditor(false)} />;
@@ -97,7 +167,8 @@ function App() {
                 className="service-card"
                 onClick={() => {
                   setSelectedService(service);
-                  setRequestReady(false);
+                  setAiResult('');
+                  setAiError('');
                 }}
                 style={{
                   border: selectedService === service
@@ -128,7 +199,8 @@ function App() {
             value={brief}
             onChange={(event) => {
               setBrief(event.target.value);
-              setRequestReady(false);
+              setAiResult('');
+              setAiError('');
             }}
             placeholder="Tell the AI assistant what you want to create..."
             rows={6}
@@ -147,29 +219,55 @@ function App() {
           <button
             type="button"
             className="primary-button"
-            disabled={!brief.trim()}
-            onClick={() => setRequestReady(true)}
-            style={{ marginTop: '20px' }}
+            disabled={!brief.trim() || isGenerating}
+            onClick={generateMarketingContent}
+            style={{
+              marginTop: '20px',
+              opacity: isGenerating || !brief.trim() ? 0.6 : 1,
+              cursor: isGenerating ? 'wait' : 'pointer'
+            }}
           >
-            Prepare my AI request ↗
+            {isGenerating
+              ? 'Generating your content...'
+              : 'Generate marketing content ↗'}
           </button>
 
-          {requestReady && (
+          {aiError && (
             <div
+              role="alert"
               style={{
                 marginTop: '20px',
                 padding: '15px',
-                border: '1px solid #168cff',
-                borderRadius: '10px'
+                border: '1px solid #ff5b5b',
+                borderRadius: '10px',
+                color: '#ff8b8b'
               }}
             >
-              <h3>Your project brief is ready!</h3>
-              <p>Service: {selectedService}</p>
-              <p>{brief}</p>
-              <p>
-                The next step is connecting the secure AI
-                engine to generate your marketing content.
-              </p>
+              <strong>Something needs attention:</strong>
+              <p>{aiError}</p>
+            </div>
+          )}
+
+          {aiResult && (
+            <div
+              style={{
+                marginTop: '25px',
+                padding: '20px',
+                border: '1px solid #168cff',
+                borderRadius: '12px',
+                background: '#151515',
+                color: 'white'
+              }}
+            >
+              <h2>Your AI-generated marketing content</h2>
+              <div
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  lineHeight: '1.7'
+                }}
+              >
+                {aiResult}
+              </div>
             </div>
           )}
         </main>
