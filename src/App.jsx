@@ -37,56 +37,133 @@ const aiServices = [
   'Online Marketing'
 ];
 
-function createMarketingContent(service, brief) {
-  const project = brief.trim();
-
-  return `YOUR MARKETING CAMPAIGN
-
-SERVICE: ${service}
-
-PROJECT:
-${project}
-
-ATTENTION-GRABBING HEADLINE:
-Discover something extraordinary!
-
-CAMPAIGN MESSAGE:
-Looking for quality, value and professional service?
-We are here to help you make the right choice.
-
-SOCIAL MEDIA CAPTION:
-Big ideas deserve great promotion!
-Discover what we have to offer and take the next step today.
-
-CALL TO ACTION:
-Contact us today to find out more!
-
-HASHTAGS:
-#BusinessPromotion #DigitalMarketing #SmallBusiness #BrandGrowth
-
-NEXT STEPS:
-1. Add your business name.
-2. Insert your actual product or service details.
-3. Add your confirmed contact information.
-4. Choose a suitable image and publish your campaign.
-
-Note: This is a starter template. Personalise it with accurate business information before publishing.`;
-}
-
 function App() {
   const [showEditor, setShowEditor] = React.useState(false);
   const [showAssistant, setShowAssistant] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
+
   const [selectedService, setSelectedService] = React.useState(
     'Social Media Advertising'
   );
+
   const [brief, setBrief] = React.useState('');
   const [aiResult, setAiResult] = React.useState('');
 
-  const generateMarketingContent = () => {
-    if (!brief.trim()) return;
+  const [isGenerating, setIsGenerating] = React.useState(false);
+  const [aiError, setAiError] = React.useState('');
 
-    setAiResult(createMarketingContent(selectedService, brief));
+  const generateMarketingContent = async () => {
+    if (!brief.trim() || isGenerating) return;
+
+    setIsGenerating(true);
+    setAiError('');
+    setAiResult('');
+
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+    if (!anonKey) {
+      setAiError(
+        'Supabase configuration is missing. Please check your Netlify environment variables.'
+      );
+      setIsGenerating(false);
+      return;
+    }
+
+    const prompt = `
+You are the professional AI Marketing Copilot
+for Electronic Flyer Studio, an online advertising agency.
+
+SERVICE:
+${selectedService}
+
+CUSTOMER PROJECT:
+${brief}
+
+Create a professional, creative and persuasive marketing campaign.
+
+Include:
+
+1. ATTENTION-GRABBING HEADLINE
+Create a memorable headline.
+
+2. CAMPAIGN MESSAGE
+Write a clear and persuasive promotional message.
+
+3. SOCIAL MEDIA CAPTION
+Create engaging copy suitable for social media.
+
+4. CALL TO ACTION
+Encourage the audience to take the next step.
+
+5. HASHTAGS
+Suggest relevant hashtags.
+
+6. MARKETING RECOMMENDATIONS
+Recommend suitable platforms, audiences and campaign ideas.
+
+7. DESIGN DIRECTION
+Suggest colours, layout, imagery and visual style for a flyer or advertisement.
+
+IMPORTANT:
+- Use professional, engaging language.
+- Never invent business contact details.
+- Never invent prices, discounts or special offers.
+- Do not make unsupported claims.
+- Clearly identify information the customer still needs to provide.
+- Format the result with clear headings.
+`;
+
+    try {
+      const response = await fetch(
+        'https://cyiwigesulxlcjbkslkb.supabase.co/functions/v1/ef-ai-copilot',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': anonKey,
+            'Authorization': `Bearer ${anonKey}`
+          },
+          body: JSON.stringify({
+            messages: [
+              {
+                role: 'user',
+                content: prompt
+              }
+            ]
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        throw new Error(
+          data.error || 'The AI marketing assistant could not generate your campaign.'
+        );
+      }
+
+      if (!data.reply) {
+        throw new Error('The AI returned an empty response.');
+      }
+
+      setAiResult(data.reply);
+
+    } catch (error) {
+      setAiError(
+        error.message || 'Unable to connect to the AI assistant.'
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const copyMarketingContent = async () => {
+    try {
+      await navigator.clipboard.writeText(aiResult);
+      alert('Marketing campaign copied successfully!');
+    } catch (error) {
+      setAiError('Unable to copy the campaign. Please select and copy the text manually.');
+    }
   };
 
   if (showEditor) {
@@ -113,8 +190,12 @@ function App() {
 
         <main style={{ maxWidth: '1000px', margin: '50px auto', padding: '25px' }}>
           <p className="eyebrow">EF MARKETING STUDIO</p>
+
           <h1>Marketing <em>Assistant.</em></h1>
-          <p>Your creative partner for advertising, branding and business growth.</p>
+
+          <p>
+            Your creative partner for advertising, branding and business growth.
+          </p>
 
           <h2>What would you like to create?</h2>
 
@@ -127,6 +208,7 @@ function App() {
                 onClick={() => {
                   setSelectedService(service);
                   setAiResult('');
+                  setAiError('');
                 }}
                 style={{
                   border: selectedService === service
@@ -144,13 +226,17 @@ function App() {
           </div>
 
           <h2>Describe your project</h2>
-          <p>Selected service: <strong>{selectedService}</strong></p>
+
+          <p>
+            Selected service: <strong>{selectedService}</strong>
+          </p>
 
           <textarea
             value={brief}
             onChange={event => {
               setBrief(event.target.value);
               setAiResult('');
+              setAiError('');
             }}
             placeholder="Describe your business, product or campaign..."
             rows={6}
@@ -169,37 +255,65 @@ function App() {
           <button
             type="button"
             className="primary-button"
-            disabled={!brief.trim()}
+            disabled={!brief.trim() || isGenerating}
             onClick={generateMarketingContent}
-            style={{ marginTop: '20px' }}
+            style={{
+              marginTop: '20px',
+              opacity: isGenerating ? 0.7 : 1,
+              cursor: isGenerating ? 'wait' : 'pointer'
+            }}
           >
-            Create marketing content ↗
+            {isGenerating
+              ? 'ChatGPT is creating your campaign...'
+              : 'Generate with ChatGPT ✨'}
           </button>
 
+          {aiError && (
+            <div
+              role="alert"
+              style={{
+                marginTop: '20px',
+                padding: '15px',
+                borderRadius: '10px',
+                border: '1px solid #ff6b6b',
+                color: '#ff6b6b',
+                background: '#251515'
+              }}
+            >
+              {aiError}
+            </div>
+          )}
+
           {aiResult && (
-            <div style={{
-              marginTop: '25px',
-              padding: '20px',
-              border: '1px solid #168cff',
-              borderRadius: '12px',
-              background: '#151515',
-              color: 'white'
-            }}>
-              <h2>Your Marketing Content</h2>
-              <pre style={{
-                whiteSpace: 'pre-wrap',
-                fontFamily: 'inherit',
-                lineHeight: '1.7'
-              }}>
+            <div
+              style={{
+                marginTop: '25px',
+                padding: '20px',
+                border: '1px solid #168cff',
+                borderRadius: '12px',
+                background: '#151515',
+                color: 'white'
+              }}
+            >
+              <h2>Your AI Marketing Campaign</h2>
+
+              <pre
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  fontFamily: 'inherit',
+                  lineHeight: '1.7',
+                  overflowWrap: 'anywhere'
+                }}
+              >
                 {aiResult}
               </pre>
 
               <button
                 type="button"
                 className="primary-button"
-                onClick={() => navigator.clipboard.writeText(aiResult)}
+                onClick={copyMarketingContent}
               >
-                Copy marketing content
+                Copy Marketing Campaign
               </button>
             </div>
           )}
@@ -226,8 +340,13 @@ function App() {
         </button>
 
         <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
-          <a href="#services" onClick={() => setMenuOpen(false)}>Services</a>
-          <a href="#process" onClick={() => setMenuOpen(false)}>How it works</a>
+          <a href="#services" onClick={() => setMenuOpen(false)}>
+            Services
+          </a>
+
+          <a href="#process" onClick={() => setMenuOpen(false)}>
+            How it works
+          </a>
 
           <button
             className="nav-cta"
@@ -250,7 +369,10 @@ function App() {
       <main id="top">
         <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow"><span /> Creative marketing studio</p>
+            <p className="eyebrow">
+              <span /> Creative marketing studio
+            </p>
+
             <h1>Ideas made <em>visible.</em></h1>
 
             <p className="hero-description">
@@ -260,15 +382,23 @@ function App() {
             </p>
 
             <div className="hero-actions">
-              <button className="primary-button" onClick={() => setShowEditor(true)}>
+              <button
+                className="primary-button"
+                onClick={() => setShowEditor(true)}
+              >
                 Start creating ↗
               </button>
 
-              <button className="primary-button" onClick={() => setShowAssistant(true)}>
+              <button
+                className="primary-button"
+                onClick={() => setShowAssistant(true)}
+              >
                 Marketing assistant ↗
               </button>
 
-              <a className="text-link" href="#services">Explore services ↓</a>
+              <a className="text-link" href="#services">
+                Explore services ↓
+              </a>
             </div>
           </div>
 
@@ -281,41 +411,65 @@ function App() {
                 <span>NEW COLLECTION</span>
                 <span>2026</span>
               </div>
+
               <div className="poster-word">MAKE</div>
               <div className="poster-word offset">NOISE.</div>
-              <div className="poster-disc"><div className="disc-shine" /></div>
+
+              <div className="poster-disc">
+                <div className="disc-shine" />
+              </div>
+
               <div className="poster-footer">
                 <span>Digital campaign</span>
                 <strong>EF / 01</strong>
               </div>
             </div>
 
-            <div className="art-label label-one">Brand strategy</div>
-            <div className="art-label label-two">Digital design</div>
+            <div className="art-label label-one">
+              Brand strategy
+            </div>
+
+            <div className="art-label label-two">
+              Digital design
+            </div>
           </div>
         </section>
 
         <section className="trust-strip">
-          <span>Branding</span><i />
-          <span>Social media</span><i />
-          <span>Advertising</span><i />
+          <span>Branding</span>
+          <i />
+          <span>Social media</span>
+          <i />
+          <span>Advertising</span>
+          <i />
           <span>Campaign strategy</span>
         </section>
 
         <section id="services" className="services-section">
           <div className="section-heading">
             <div>
-              <p className="eyebrow"><span /> What we do</p>
+              <p className="eyebrow">
+                <span /> What we do
+              </p>
+
               <h2>Built for your <em>next move.</em></h2>
             </div>
-            <p>From a first impression to a full campaign, every piece is made with purpose.</p>
+
+            <p>
+              From a first impression to a full campaign,
+              every piece is made with purpose.
+            </p>
           </div>
 
           <div className="service-grid">
             {services.map(service => (
               <div className="service-card" key={service.title}>
-                <span className="service-number">{service.icon}</span>
+                <span className="service-number">
+                  {service.icon}
+                </span>
+
                 <h3>{service.title}</h3>
+
                 <p>{service.description}</p>
 
                 <a
@@ -334,36 +488,53 @@ function App() {
         </section>
 
         <section id="process" className="process-section">
-          <p className="eyebrow"><span /> How it works</p>
+          <p className="eyebrow">
+            <span /> How it works
+          </p>
 
           <div className="process-grid">
             <article>
               <span>01</span>
               <h3>Share the brief</h3>
-              <p>Tell us what you are launching, who it is for and what you want to achieve.</p>
+              <p>
+                Tell us what you are launching, who it is for
+                and what you want to achieve.
+              </p>
             </article>
 
             <article>
               <span>02</span>
               <h3>We shape the idea</h3>
-              <p>Develop a clear visual direction that fits your brand and goals.</p>
+              <p>
+                Develop a clear visual direction that fits
+                your brand and goals.
+              </p>
             </article>
 
             <article>
               <span>03</span>
               <h3>Launch with impact</h3>
-              <p>Receive polished, ready-to-use creative built for the right channels.</p>
+              <p>
+                Receive polished, ready-to-use creative
+                built for the right channels.
+              </p>
             </article>
           </div>
         </section>
 
         <section className="cta-section">
           <div>
-            <p className="eyebrow light"><span /> Have a project in mind?</p>
+            <p className="eyebrow light">
+              <span /> Have a project in mind?
+            </p>
+
             <h2>Let’s make it <em>matter.</em></h2>
           </div>
 
-          <button className="primary-button dark" onClick={() => setShowEditor(true)}>
+          <button
+            className="primary-button dark"
+            onClick={() => setShowEditor(true)}
+          >
             Create a flyer ↗
           </button>
         </section>
@@ -378,9 +549,14 @@ function App() {
         <p>Creative advertising. Powerful branding.</p>
 
         <div className="footer-meta">
-          <a href="https://wa.me/27624068252" target="_blank" rel="noreferrer">
+          <a
+            href="https://wa.me/27624068252"
+            target="_blank"
+            rel="noreferrer"
+          >
             WhatsApp ↗
           </a>
+
           <span>© 2026 Electronic Flyer Studio</span>
         </div>
       </footer>
