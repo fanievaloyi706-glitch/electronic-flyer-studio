@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 const SUPABASE_URL =
   'https://cyiwigesulxlcjbkslkb.supabase.co';
 
-function FlyerEditor({ onBack }) {
+function FlyerEditor({ onBack, initialContent = '' }) {
   const canvasRef = useRef(null);
 
   const [business, setBusiness] = useState('YOUR BUSINESS');
@@ -14,11 +14,51 @@ function FlyerEditor({ onBack }) {
   const [color, setColor] = useState('#087bff');
   const [photo, setPhoto] = useState(null);
 
-  // ChatGPT assistant
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiReply, setAiReply] = useState('');
   const [aiError, setAiError] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState(null);
+
+  // Receive campaign content from Marketing Assistant
+  useEffect(() => {
+    if (!initialContent) return;
+
+    const extract = (heading, nextHeading) => {
+      const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const next = nextHeading
+        ? nextHeading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        : null;
+
+      const pattern = next
+        ? new RegExp(
+            `(?:^|\\n)\\s*(?:\\d+[.)]\\s*)?${escaped}\\s*:?\\s*([\\s\\S]*?)(?=\\n\\s*(?:\\d+[.)]\\s*)?${next}\\s*:?|$)`,
+            'i'
+          )
+        : new RegExp(
+            `(?:^|\\n)\\s*(?:\\d+[.)]\\s*)?${escaped}\\s*:?\\s*([\\s\\S]*)`,
+            'i'
+          );
+
+      const match = initialContent.match(pattern);
+      return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
+    };
+
+    const newHeadline =
+      extract('ATTENTION-GRABBING HEADLINE', 'CAMPAIGN MESSAGE') ||
+      extract('HEADLINE', 'CAMPAIGN MESSAGE');
+
+    const newDetails =
+      extract('CAMPAIGN MESSAGE', 'SOCIAL MEDIA CAPTION');
+
+    const newContact =
+      extract('CALL TO ACTION', 'HASHTAGS');
+
+    if (newHeadline) setHeadline(newHeadline);
+    if (newDetails) setDetails(newDetails);
+    if (newContact) setContact(newContact);
+    setAiReply('Marketing campaign received and applied to your flyer.');
+  }, [initialContent]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -53,6 +93,7 @@ function FlyerEditor({ onBack }) {
 
     words.forEach((word) => {
       const test = line + word + ' ';
+
       if (ctx.measureText(test).width > 950) {
         ctx.fillText(line, 65, y);
         line = word + ' ';
@@ -125,34 +166,19 @@ function FlyerEditor({ onBack }) {
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '28px Arial';
-    ctx.fillText(
-      'DESIGNED BY ELECTRONIC FLYER STUDIO',
-      65,
-      1320
-    );
+    ctx.fillText('DESIGNED BY ELECTRONIC FLYER STUDIO', 65, 1320);
 
   }, [business, headline, details, contact, color, photo]);
-
-  function uploadPhoto(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onload = () => setPhoto(reader.result);
-    reader.readAsDataURL(file);
-  }
 
   async function generateWithChatGPT() {
     setAiError('');
     setAiReply('');
+    setAiSuggestion(null);
 
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     if (!anonKey) {
-      setAiError(
-        'The AI connection is not configured. Please check the Netlify environment variable VITE_SUPABASE_ANON_KEY.'
-      );
+      setAiError('The AI connection is not configured. Check your Netlify environment variable.');
       return;
     }
 
@@ -164,25 +190,24 @@ function FlyerEditor({ onBack }) {
     setAiLoading(true);
 
     const prompt = `
-You are the professional marketing assistant for Electronic Flyer Studio.
+You are the marketing designer for Electronic Flyer Studio.
 
-Create persuasive promotional copy for this flyer.
-
-Business name: ${business}
+Business: ${business}
 Customer request: ${aiPrompt}
 Existing contact details: ${contact}
 
-Return ONLY valid JSON with these four fields:
+Create flyer content.
+
+Return ONLY valid JSON:
 {
-  "headline": "A short attention-grabbing headline",
-  "details": "Clear and persuasive promotional text",
-  "contact": "A suitable call to action",
+  "headline": "Short attention-grabbing headline",
+  "details": "Promotional message",
+  "contact": "Call to action",
   "color": "#087bff"
 }
 
-Use a suitable six-digit HEX colour for the color field.
-Keep the headline short enough for a flyer.
-Do not invent phone numbers, addresses, prices or business facts.
+Do not invent prices, addresses, phone numbers or business facts.
+Use a valid six-digit HEX colour.
 `;
 
     try {
@@ -208,62 +233,41 @@ Do not invent phone numbers, addresses, prices or business facts.
 
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'The AI service could not complete your request.'
-        );
+      if (!response.ok || data.error) {
+        throw new Error(data.error || 'AI generation failed.');
       }
 
-      const reply = data.reply;
-
-      if (!reply || typeof reply !== 'string') {
-        throw new Error(
-          data.error || 'The AI returned an empty response.'
-        );
+      if (!data.reply) {
+        throw new Error('The AI returned an empty response.');
       }
 
-      let parsed;
+      const cleaned = data.reply
+        .replace(/```json/gi, '')
+        .replace(/```/g, '')
+        .trim();
 
-      try {
-        const cleaned = reply
-          .replace(/```json/gi, '')
-          .replace(/```/g, '')
-          .trim();
+      const start = cleaned.indexOf('{');
+      const end = cleaned.lastIndexOf('}');
 
-        const start = cleaned.indexOf('{');
-        const end = cleaned.lastIndexOf('}');
-
-        if (start === -1 || end === -1) {
-          throw new Error('No JSON found');
-        }
-
-        parsed = JSON.parse(cleaned.slice(start, end + 1));
-      } catch {
-        throw new Error(
-          'The AI response could not be read. Please try again.'
-        );
+      if (start === -1 || end === -1) {
+        throw new Error('The AI response could not be read.');
       }
 
-      if (!parsed.headline || !parsed.details || !parsed.contact) {
-        throw new Error(
-          'The AI response is missing some flyer content. Please try again.'
-        );
+      const result = JSON.parse(cleaned.slice(start, end + 1));
+
+      if (!result.headline || !result.details || !result.contact) {
+        throw new Error('The AI response is missing flyer content.');
       }
 
-      setAiReply(
-        'Your flyer content is ready! Select Apply to flyer to use it.'
-      );
-
-      setAiSuggestion(parsed);
+      setAiSuggestion(result);
+      setAiReply('Your flyer content is ready!');
 
     } catch (error) {
-      setAiError(error.message || 'Something went wrong. Please try again.');
+      setAiError(error.message || 'Unable to connect to AI.');
     } finally {
       setAiLoading(false);
     }
   }
-
-  const [aiSuggestion, setAiSuggestion] = useState(null);
 
   function applyAiSuggestion() {
     if (!aiSuggestion) return;
@@ -280,7 +284,16 @@ Do not invent phone numbers, addresses, prices or business facts.
     }
 
     setAiSuggestion(null);
-    setAiReply('Your AI content has been applied to the flyer.');
+    setAiReply('AI content successfully applied to your flyer!');
+  }
+
+  function uploadPhoto(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => setPhoto(reader.result);
+    reader.readAsDataURL(file);
   }
 
   function downloadFlyer() {
@@ -303,15 +316,9 @@ Do not invent phone numbers, addresses, prices or business facts.
           ← Back to studio
         </button>
 
-        <a
-          className="brand"
-          href="/"
-          aria-label="Electronic Flyer Studio home"
-        >
+        <a className="brand" href="/" aria-label="Electronic Flyer Studio home">
           <span className="brand-mark">EF</span>
-          <span>
-            Electronic <b>Flyer Studio</b>
-          </span>
+          <span>Electronic <b>Flyer Studio</b></span>
         </a>
 
         <button
@@ -326,35 +333,30 @@ Do not invent phone numbers, addresses, prices or business facts.
       <main className="studio-workspace">
         <aside className="editor-panel">
           <div className="editor-heading">
-            <p className="eyebrow">
-              <span /> Flyer builder
-            </p>
+            <p className="eyebrow"><span /> Flyer builder</p>
             <h1>Make it yours.</h1>
           </div>
 
-          <div
-            style={{
-              padding: '18px',
-              marginBottom: '22px',
-              borderRadius: '16px',
-              background: '#07172c',
-              border: '1px solid #087bff',
-              color: '#ffffff'
-            }}
-          >
+          <div style={{
+            padding: '18px',
+            marginBottom: '22px',
+            borderRadius: '16px',
+            background: '#07172c',
+            border: '1px solid #087bff',
+            color: '#ffffff'
+          }}>
             <h2 style={{ marginTop: 0, fontSize: '20px' }}>
               ✨ ChatGPT Flyer Assistant
             </h2>
 
             <p style={{ fontSize: '13px', lineHeight: 1.6 }}>
-              Describe your promotion. ChatGPT will write
-              professional flyer content for your business.
+              Describe your promotion and let AI create your flyer content.
             </p>
 
             <textarea
               value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              placeholder="Example: Create a flyer advertising a weekend clothing sale with exciting offers."
+              onChange={e => setAiPrompt(e.target.value)}
+              placeholder="Describe your business promotion..."
               rows="4"
               style={{
                 width: '100%',
@@ -389,19 +391,13 @@ Do not invent phone numbers, addresses, prices or business facts.
             </button>
 
             {aiError && (
-              <p
-                role="alert"
-                style={{ color: '#ff9b9b', fontSize: '13px' }}
-              >
+              <p role="alert" style={{ color: '#ff9b9b', fontSize: '13px' }}>
                 {aiError}
               </p>
             )}
 
             {aiReply && (
-              <p
-                role="status"
-                style={{ color: '#a8f0c6', fontSize: '13px' }}
-              >
+              <p role="status" style={{ color: '#a8f0c6', fontSize: '13px' }}>
                 {aiReply}
               </p>
             )}
@@ -430,50 +426,29 @@ Do not invent phone numbers, addresses, prices or business facts.
           <div className="editor-fields">
             <label>
               <span>Business name</span>
-              <input
-                value={business}
-                onChange={e => setBusiness(e.target.value)}
-                placeholder="Your business"
-              />
+              <input value={business} onChange={e => setBusiness(e.target.value)} placeholder="Your business" />
             </label>
 
             <label>
               <span>Headline</span>
-              <input
-                value={headline}
-                onChange={e => setHeadline(e.target.value)}
-                placeholder="Special offer!"
-              />
+              <input value={headline} onChange={e => setHeadline(e.target.value)} placeholder="Special offer!" />
             </label>
 
             <label>
               <span>Promotion details</span>
-              <textarea
-                value={details}
-                onChange={e => setDetails(e.target.value)}
-                placeholder="Describe your offer"
-                rows="4"
-              />
+              <textarea value={details} onChange={e => setDetails(e.target.value)} placeholder="Describe your offer" rows="4" />
             </label>
 
             <label>
               <span>Contact details</span>
-              <input
-                value={contact}
-                onChange={e => setContact(e.target.value)}
-                placeholder="Phone or website"
-              />
+              <input value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone or website" />
             </label>
 
             <div className="editor-row">
               <label>
                 <span>Accent colour</span>
                 <span className="colour-control">
-                  <input
-                    type="color"
-                    value={color}
-                    onChange={e => setColor(e.target.value)}
-                  />
+                  <input type="color" value={color} onChange={e => setColor(e.target.value)} />
                   <b>{color.toUpperCase()}</b>
                 </span>
               </label>
@@ -481,40 +456,23 @@ Do not invent phone numbers, addresses, prices or business facts.
 
             <label className="upload-control">
               <span>Business photograph</span>
-
               <span className="upload-box">
                 <b>{photo ? 'Change image' : 'Upload image'}</b>
-                <small>
-                  {photo
-                    ? 'Image selected'
-                    : 'PNG or JPG · Best 1200 × 1200'}
-                </small>
-
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={uploadPhoto}
-                />
+                <small>{photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}</small>
+                <input type="file" accept="image/*" onChange={uploadPhoto} />
               </span>
             </label>
           </div>
         </aside>
 
-        <section
-          className="preview-panel"
-          aria-label="Live flyer preview"
-        >
+        <section className="preview-panel" aria-label="Live flyer preview">
           <div className="preview-toolbar">
             <span>Live preview</span>
             <span>1080 × 1350 px</span>
           </div>
 
           <div className="canvas-shell">
-            <canvas
-              ref={canvasRef}
-              width="1080"
-              height="1350"
-            />
+            <canvas ref={canvasRef} width="1080" height="1350" />
           </div>
         </section>
       </main>
