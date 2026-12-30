@@ -48,6 +48,7 @@ function App() {
 
   const [brief, setBrief] = React.useState('');
   const [aiResult, setAiResult] = React.useState('');
+  const [flyerContent, setFlyerContent] = React.useState('');
 
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [aiError, setAiError] = React.useState('');
@@ -63,7 +64,7 @@ function App() {
 
     if (!anonKey) {
       setAiError(
-        'Supabase configuration is missing. Please check your Netlify environment variables.'
+        'Supabase configuration is missing. Check the Netlify environment variable VITE_SUPABASE_ANON_KEY.'
       );
       setIsGenerating(false);
       return;
@@ -71,7 +72,7 @@ function App() {
 
     const prompt = `
 You are the professional AI Marketing Copilot
-for Electronic Flyer Studio, an online advertising agency.
+for Electronic Flyer Studio.
 
 SERVICE:
 ${selectedService}
@@ -79,38 +80,25 @@ ${selectedService}
 CUSTOMER PROJECT:
 ${brief}
 
-Create a professional, creative and persuasive marketing campaign.
+Create a professional and persuasive marketing campaign.
 
 Include:
 
 1. ATTENTION-GRABBING HEADLINE
-Create a memorable headline.
-
 2. CAMPAIGN MESSAGE
-Write a clear and persuasive promotional message.
-
 3. SOCIAL MEDIA CAPTION
-Create engaging copy suitable for social media.
-
 4. CALL TO ACTION
-Encourage the audience to take the next step.
-
 5. HASHTAGS
-Suggest relevant hashtags.
-
 6. MARKETING RECOMMENDATIONS
-Recommend suitable platforms, audiences and campaign ideas.
-
 7. DESIGN DIRECTION
-Suggest colours, layout, imagery and visual style for a flyer or advertisement.
 
 IMPORTANT:
 - Use professional, engaging language.
-- Never invent business contact details.
-- Never invent prices, discounts or special offers.
+- Never invent contact details.
+- Never invent prices or discounts.
 - Do not make unsupported claims.
-- Clearly identify information the customer still needs to provide.
-- Format the result with clear headings.
+- Identify information the customer still needs to provide.
+- Use clear headings.
 `;
 
     try {
@@ -120,8 +108,8 @@ IMPORTANT:
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'apikey': anonKey,
-            'Authorization': `Bearer ${anonKey}`
+            apikey: anonKey,
+            Authorization: `Bearer ${anonKey}`
           },
           body: JSON.stringify({
             messages: [
@@ -161,13 +149,36 @@ IMPORTANT:
     try {
       await navigator.clipboard.writeText(aiResult);
       alert('Marketing campaign copied successfully!');
-    } catch (error) {
-      setAiError('Unable to copy the campaign. Please select and copy the text manually.');
+    } catch {
+      setAiError(
+        'Unable to copy. Please select and copy the text manually.'
+      );
     }
   };
 
+  function sendCampaignToEditor() {
+    setFlyerContent(aiResult);
+    setShowAssistant(false);
+    setShowEditor(true);
+  }
+
+  function openEditor() {
+    setFlyerContent('');
+    setShowEditor(true);
+  }
+
+  function returnHome() {
+    setShowEditor(false);
+    setShowAssistant(false);
+  }
+
   if (showEditor) {
-    return <FlyerEditor onBack={() => setShowEditor(false)} />;
+    return (
+      <FlyerEditor
+        onBack={returnHome}
+        initialContent={flyerContent}
+      />
+    );
   }
 
   if (showAssistant) {
@@ -188,7 +199,11 @@ IMPORTANT:
           </button>
         </header>
 
-        <main style={{ maxWidth: '1000px', margin: '50px auto', padding: '25px' }}>
+        <main style={{
+          maxWidth: '1000px',
+          margin: '50px auto',
+          padding: '25px'
+        }}>
           <p className="eyebrow">EF MARKETING STUDIO</p>
 
           <h1>Marketing <em>Assistant.</em></h1>
@@ -315,6 +330,18 @@ IMPORTANT:
               >
                 Copy Marketing Campaign
               </button>
+
+              <button
+                type="button"
+                className="primary-button"
+                onClick={sendCampaignToEditor}
+                style={{
+                  marginTop: '12px',
+                  marginLeft: '10px'
+                }}
+              >
+                Send Campaign to Flyer Editor ↗
+              </button>
             </div>
           )}
         </main>
@@ -351,7 +378,10 @@ IMPORTANT:
           <button
             className="nav-cta"
             type="button"
-            onClick={() => setShowAssistant(true)}
+            onClick={() => {
+              setMenuOpen(false);
+              setShowAssistant(true);
+            }}
           >
             Marketing Assistant
           </button>
@@ -359,7 +389,7 @@ IMPORTANT:
           <button
             className="nav-cta"
             type="button"
-            onClick={() => setShowEditor(true)}
+            onClick={openEditor}
           >
             Open studio
           </button>
@@ -384,7 +414,7 @@ IMPORTANT:
             <div className="hero-actions">
               <button
                 className="primary-button"
-                onClick={() => setShowEditor(true)}
+                onClick={openEditor}
               >
                 Start creating ↗
               </button>
@@ -533,7 +563,7 @@ IMPORTANT:
 
           <button
             className="primary-button dark"
-            onClick={() => setShowEditor(true)}
+            onClick={openEditor}
           >
             Create a flyer ↗
           </button>
