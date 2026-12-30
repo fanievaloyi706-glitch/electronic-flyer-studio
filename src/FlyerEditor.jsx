@@ -20,156 +20,193 @@ function FlyerEditor({ onBack, initialContent = '' }) {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState(null);
 
-  // Receive campaign content from Marketing Assistant
+  // Receive campaign from Marketing Assistant
   useEffect(() => {
     if (!initialContent) return;
 
-    const extract = (heading, nextHeading) => {
-      const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const next = nextHeading
-        ? nextHeading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        : null;
+    const getSection = (heading, nextHeadings = []) => {
+      const escapeRegex = value =>
+        value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-      const pattern = next
-        ? new RegExp(
-            `(?:^|\\n)\\s*(?:\\d+[.)]\\s*)?${escaped}\\s*:?\\s*([\\s\\S]*?)(?=\\n\\s*(?:\\d+[.)]\\s*)?${next}\\s*:?|$)`,
-            'i'
-          )
-        : new RegExp(
-            `(?:^|\\n)\\s*(?:\\d+[.)]\\s*)?${escaped}\\s*:?\\s*([\\s\\S]*)`,
-            'i'
-          );
+      const nextPattern = nextHeadings.length
+        ? `(?=\\n\\s*(?:\\d+[.)]\\s*)?(?:${nextHeadings.map(escapeRegex).join('|')})\\s*:?|$)`
+        : '(?=$)';
+
+      const pattern = new RegExp(
+        `(?:^|\\n)\\s*(?:\\d+[.)]\\s*)?${escapeRegex(heading)}\\s*:?\\s*([\\s\\S]*?)${nextPattern}`,
+        'i'
+      );
 
       const match = initialContent.match(pattern);
       return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
     };
 
+    const businessName = getSection('BUSINESS NAME', [
+      'ATTENTION-GRABBING HEADLINE'
+    ]);
+
     const newHeadline =
-      extract('ATTENTION-GRABBING HEADLINE', 'CAMPAIGN MESSAGE') ||
-      extract('HEADLINE', 'CAMPAIGN MESSAGE');
+      getSection('ATTENTION-GRABBING HEADLINE', [
+        'CAMPAIGN MESSAGE'
+      ]) ||
+      getSection('HEADLINE', ['CAMPAIGN MESSAGE']);
 
-    const newDetails =
-      extract('CAMPAIGN MESSAGE', 'SOCIAL MEDIA CAPTION');
+    const newDetails = getSection('CAMPAIGN MESSAGE', [
+      'SOCIAL MEDIA CAPTION'
+    ]);
 
-    const newContact =
-      extract('CALL TO ACTION', 'HASHTAGS');
+    const newContact = getSection('CALL TO ACTION', [
+      'HASHTAGS',
+      'MARKETING RECOMMENDATIONS',
+      'DESIGN DIRECTION'
+    ]);
 
+    const designDirection = getSection('DESIGN DIRECTION');
+
+    if (businessName) setBusiness(businessName);
     if (newHeadline) setHeadline(newHeadline);
     if (newDetails) setDetails(newDetails);
     if (newContact) setContact(newContact);
+
+    const hexColor = designDirection.match(/#[0-9a-fA-F]{6}/);
+
+    if (hexColor) setColor(hexColor[0]);
+
     setAiReply('Marketing campaign received and applied to your flyer.');
   }, [initialContent]);
 
+  // Draw live flyer preview
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
     const w = canvas.width;
     const h = canvas.height;
 
-    const gradient = ctx.createLinearGradient(0, 0, w, h);
-    gradient.addColorStop(0, '#050914');
-    gradient.addColorStop(1, color);
+    const drawFlyer = () => {
+      const gradient = ctx.createLinearGradient(0, 0, w, h);
+      gradient.addColorStop(0, '#050914');
+      gradient.addColorStop(1, color);
 
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    ctx.beginPath();
-    ctx.arc(950, 120, 280, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      ctx.beginPath();
+      ctx.arc(950, 120, 280, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 52px Arial';
-    ctx.fillText(business.toUpperCase().slice(0, 24), 65, 110);
+      // Business name
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 52px Arial';
+      ctx.fillText(business.toUpperCase().slice(0, 24), 65, 110);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 105px Arial';
+      // Headline
+      ctx.font = 'bold 105px Arial';
 
-    const words = headline.toUpperCase().split(' ');
-    let line = '';
-    let y = 290;
+      const words = headline.toUpperCase().split(' ');
+      let line = '';
+      let y = 290;
 
-    words.forEach((word) => {
-      const test = line + word + ' ';
+      words.forEach(word => {
+        const test = line + word + ' ';
 
-      if (ctx.measureText(test).width > 950) {
-        ctx.fillText(line, 65, y);
-        line = word + ' ';
-        y += 120;
-      } else {
-        line = test;
-      }
-    });
+        if (ctx.measureText(test).width > 950 && line) {
+          ctx.fillText(line, 65, y);
+          line = word + ' ';
+          y += 120;
+        } else {
+          line = test;
+        }
+      });
 
-    ctx.fillText(line, 65, y);
+      if (line) ctx.fillText(line, 65, y);
 
-    if (photo) {
-      const img = new Image();
+      // Promotion photograph
+      const drawText = () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '42px Arial';
 
-      img.onload = () => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(65, 450, 950, 480, 30);
-        ctx.clip();
+        const description = details.split(' ');
+        let detailLine = '';
+        let detailY = photo ? 1020 : 650;
 
-        const scale = Math.max(
-          950 / img.width,
-          480 / img.height
-        );
+        description.forEach(word => {
+          const test = detailLine + word + ' ';
 
-        const iw = img.width * scale;
-        const ih = img.height * scale;
+          if (ctx.measureText(test).width > 930 && detailLine) {
+            ctx.fillText(detailLine, 65, detailY);
+            detailLine = word + ' ';
+            detailY += 60;
+          } else {
+            detailLine = test;
+          }
+        });
 
-        ctx.drawImage(
-          img,
-          (950 - iw) / 2 + 65,
-          (480 - ih) / 2 + 450,
-          iw,
-          ih
-        );
+        if (detailLine) ctx.fillText(detailLine, 65, detailY);
 
-        ctx.restore();
+        // Contact banner
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(65, 1150, 950, 115);
+
+        ctx.fillStyle = color;
+        ctx.font = 'bold 42px Arial';
+        ctx.fillText(contact.slice(0, 32), 95, 1220);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '28px Arial';
+        ctx.fillText('DESIGNED BY ELECTRONIC FLYER STUDIO', 65, 1320);
       };
 
-      img.src = photo;
-    }
+      if (photo) {
+        const img = new Image();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '42px Arial';
+        img.onload = () => {
+          ctx.save();
 
-    const description = details.split(' ');
-    let detailLine = '';
-    let detailY = photo ? 1020 : 650;
+          ctx.beginPath();
+          if (ctx.roundRect) {
+            ctx.roundRect(65, 450, 950, 480, 30);
+          } else {
+            ctx.rect(65, 450, 950, 480);
+          }
 
-    description.forEach((word) => {
-      const test = detailLine + word + ' ';
+          ctx.clip();
 
-      if (ctx.measureText(test).width > 930) {
-        ctx.fillText(detailLine, 65, detailY);
-        detailLine = word + ' ';
-        detailY += 60;
+          const scale = Math.max(
+            950 / img.width,
+            480 / img.height
+          );
+
+          const iw = img.width * scale;
+          const ih = img.height * scale;
+
+          ctx.drawImage(
+            img,
+            (950 - iw) / 2 + 65,
+            (480 - ih) / 2 + 450,
+            iw,
+            ih
+          );
+
+          ctx.restore();
+          drawText();
+        };
+
+        img.onerror = drawText;
+        img.src = photo;
       } else {
-        detailLine = test;
+        drawText();
       }
-    });
+    };
 
-    ctx.fillText(detailLine, 65, detailY);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(65, 1150, 950, 115);
-
-    ctx.fillStyle = color;
-    ctx.font = 'bold 42px Arial';
-    ctx.fillText(contact.slice(0, 32), 95, 1220);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '28px Arial';
-    ctx.fillText('DESIGNED BY ELECTRONIC FLYER STUDIO', 65, 1320);
-
+    drawFlyer();
   }, [business, headline, details, contact, color, photo]);
 
+  // Generate flyer content with AI
   async function generateWithChatGPT() {
     setAiError('');
     setAiReply('');
@@ -178,7 +215,7 @@ function FlyerEditor({ onBack, initialContent = '' }) {
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     if (!anonKey) {
-      setAiError('The AI connection is not configured. Check your Netlify environment variable.');
+      setAiError('AI connection is not configured. Check your Netlify environment variable.');
       return;
     }
 
@@ -196,7 +233,7 @@ Business: ${business}
 Customer request: ${aiPrompt}
 Existing contact details: ${contact}
 
-Create flyer content.
+Create professional flyer content.
 
 Return ONLY valid JSON:
 {
@@ -292,14 +329,16 @@ Use a valid six-digit HEX colour.
     if (!file) return;
 
     const reader = new FileReader();
+
     reader.onload = () => setPhoto(reader.result);
     reader.readAsDataURL(file);
   }
 
   function downloadFlyer() {
     const canvas = canvasRef.current;
-    const link = document.createElement('a');
+    if (!canvas) return;
 
+    const link = document.createElement('a');
     link.download = 'electronic-flyer.png';
     link.href = canvas.toDataURL('image/png');
     link.click();
@@ -426,29 +465,50 @@ Use a valid six-digit HEX colour.
           <div className="editor-fields">
             <label>
               <span>Business name</span>
-              <input value={business} onChange={e => setBusiness(e.target.value)} placeholder="Your business" />
+              <input
+                value={business}
+                onChange={e => setBusiness(e.target.value)}
+                placeholder="Your business"
+              />
             </label>
 
             <label>
               <span>Headline</span>
-              <input value={headline} onChange={e => setHeadline(e.target.value)} placeholder="Special offer!" />
+              <input
+                value={headline}
+                onChange={e => setHeadline(e.target.value)}
+                placeholder="Special offer!"
+              />
             </label>
 
             <label>
               <span>Promotion details</span>
-              <textarea value={details} onChange={e => setDetails(e.target.value)} placeholder="Describe your offer" rows="4" />
+              <textarea
+                value={details}
+                onChange={e => setDetails(e.target.value)}
+                placeholder="Describe your offer"
+                rows="4"
+              />
             </label>
 
             <label>
               <span>Contact details</span>
-              <input value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone or website" />
+              <input
+                value={contact}
+                onChange={e => setContact(e.target.value)}
+                placeholder="Phone or website"
+              />
             </label>
 
             <div className="editor-row">
               <label>
                 <span>Accent colour</span>
                 <span className="colour-control">
-                  <input type="color" value={color} onChange={e => setColor(e.target.value)} />
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={e => setColor(e.target.value)}
+                  />
                   <b>{color.toUpperCase()}</b>
                 </span>
               </label>
@@ -458,8 +518,14 @@ Use a valid six-digit HEX colour.
               <span>Business photograph</span>
               <span className="upload-box">
                 <b>{photo ? 'Change image' : 'Upload image'}</b>
-                <small>{photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}</small>
-                <input type="file" accept="image/*" onChange={uploadPhoto} />
+                <small>
+                  {photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}
+                </small>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={uploadPhoto}
+                />
               </span>
             </label>
           </div>
