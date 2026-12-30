@@ -7,7 +7,7 @@ const SUPABASE_URL =
 function FlyerEditor({ onBack, initialContent = '' }) {
   const canvasRef = useRef(null);
 
-  const [business, setBusiness] = useState('YOUR BUSINESS');
+  const [business, setBusiness] = useState('Electronic Flyer Studio');
   const [headline, setHeadline] = useState('SPECIAL OFFER!');
   const [details, setDetails] = useState('Amazing deals. Limited time only!');
   const [contact, setContact] = useState('Contact us today');
@@ -20,50 +20,64 @@ function FlyerEditor({ onBack, initialContent = '' }) {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState(null);
 
-  // Receive campaign from Marketing Assistant
+  // Extract campaign sections safely.
+  function getSection(content, heading, nextHeadings = []) {
+    const escapeRegex = value =>
+      value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    const nextPattern = nextHeadings.length
+      ? `(?=\\n\\s*(?:${nextHeadings.map(escapeRegex).join('|')})\\s*:?|$)`
+      : '(?=$)';
+
+    const pattern = new RegExp(
+      `(?:^|\\n)\\s*${escapeRegex(heading)}\\s*:?\\s*([\\s\\S]*?)${nextPattern}`,
+      'i'
+    );
+
+    const match = content.match(pattern);
+
+    return match
+      ? match[1].trim().replace(/^["']|["']$/g, '')
+      : '';
+  }
+
+  // Receive campaign from Marketing Assistant.
   useEffect(() => {
     if (!initialContent) return;
 
-    const getSection = (heading, nextHeadings = []) => {
-      const escapeRegex = value =>
-        value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const businessName = getSection(
+      initialContent,
+      'BUSINESS NAME',
+      ['ATTENTION-GRABBING HEADLINE']
+    );
 
-      const nextPattern = nextHeadings.length
-        ? `(?=\\n\\s*(?:\\d+[.)]\\s*)?(?:${nextHeadings.map(escapeRegex).join('|')})\\s*:?|$)`
-        : '(?=$)';
+    const newHeadline = getSection(
+      initialContent,
+      'ATTENTION-GRABBING HEADLINE',
+      ['CAMPAIGN MESSAGE']
+    );
 
-      const pattern = new RegExp(
-        `(?:^|\\n)\\s*(?:\\d+[.)]\\s*)?${escapeRegex(heading)}\\s*:?\\s*([\\s\\S]*?)${nextPattern}`,
-        'i'
-      );
+    const newDetails = getSection(
+      initialContent,
+      'CAMPAIGN MESSAGE',
+      ['SOCIAL MEDIA CAPTION']
+    );
 
-      const match = initialContent.match(pattern);
-      return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
-    };
+    const newContact = getSection(
+      initialContent,
+      'CALL TO ACTION',
+      ['HASHTAGS']
+    );
 
-    const businessName = getSection('BUSINESS NAME', [
-      'ATTENTION-GRABBING HEADLINE'
-    ]);
-
-    const newHeadline =
-      getSection('ATTENTION-GRABBING HEADLINE', [
-        'CAMPAIGN MESSAGE'
-      ]) ||
-      getSection('HEADLINE', ['CAMPAIGN MESSAGE']);
-
-    const newDetails = getSection('CAMPAIGN MESSAGE', [
-      'SOCIAL MEDIA CAPTION'
-    ]);
-
-    const newContact = getSection('CALL TO ACTION', [
-      'HASHTAGS',
-      'MARKETING RECOMMENDATIONS',
+    const designDirection = getSection(
+      initialContent,
       'DESIGN DIRECTION'
-    ]);
+    );
 
-    const designDirection = getSection('DESIGN DIRECTION');
+    if (businessName && businessName.toUpperCase() !== 'YOUR BUSINESS') {
+      setBusiness(businessName);
+    }
 
-    if (businessName) setBusiness(businessName);
     if (newHeadline) setHeadline(newHeadline);
     if (newDetails) setDetails(newDetails);
     if (newContact) setContact(newContact);
@@ -72,10 +86,10 @@ function FlyerEditor({ onBack, initialContent = '' }) {
 
     if (hexColor) setColor(hexColor[0]);
 
-    setAiReply('Marketing campaign received and applied to your flyer.');
+    setAiReply('Campaign successfully transferred to your flyer editor.');
   }, [initialContent]);
 
-  // Draw live flyer preview
+  // Draw live flyer preview.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -85,6 +99,30 @@ function FlyerEditor({ onBack, initialContent = '' }) {
 
     const w = canvas.width;
     const h = canvas.height;
+
+    const drawWrappedText = (text, x, y, maxWidth, lineHeight, font) => {
+      ctx.font = font;
+
+      const words = text.split(/\s+/);
+      let line = '';
+      let currentY = y;
+
+      words.forEach(word => {
+        const test = line ? `${line} ${word}` : word;
+
+        if (ctx.measureText(test).width > maxWidth && line) {
+          ctx.fillText(line, x, currentY);
+          line = word;
+          currentY += lineHeight;
+        } else {
+          line = test;
+        }
+      });
+
+      if (line) ctx.fillText(line, x, currentY);
+
+      return currentY + lineHeight;
+    };
 
     const drawFlyer = () => {
       const gradient = ctx.createLinearGradient(0, 0, w, h);
@@ -99,56 +137,43 @@ function FlyerEditor({ onBack, initialContent = '' }) {
       ctx.arc(950, 120, 280, 0, Math.PI * 2);
       ctx.fill();
 
-      // Business name
+      // Business name.
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 52px Arial';
-      ctx.fillText(business.toUpperCase().slice(0, 24), 65, 110);
+      drawWrappedText(
+        business.toUpperCase(),
+        65,
+        110,
+        950,
+        65,
+        'bold 52px Arial'
+      );
 
-      // Headline
-      ctx.font = 'bold 105px Arial';
+      // Headline.
+      ctx.fillStyle = '#ffffff';
+      const headlineEnd = drawWrappedText(
+        headline.toUpperCase(),
+        65,
+        290,
+        950,
+        115,
+        'bold 105px Arial'
+      );
 
-      const words = headline.toUpperCase().split(' ');
-      let line = '';
-      let y = 290;
-
-      words.forEach(word => {
-        const test = line + word + ' ';
-
-        if (ctx.measureText(test).width > 950 && line) {
-          ctx.fillText(line, 65, y);
-          line = word + ' ';
-          y += 120;
-        } else {
-          line = test;
-        }
-      });
-
-      if (line) ctx.fillText(line, 65, y);
-
-      // Promotion photograph
       const drawText = () => {
         ctx.fillStyle = '#ffffff';
-        ctx.font = '42px Arial';
 
-        const description = details.split(' ');
-        let detailLine = '';
-        let detailY = photo ? 1020 : 650;
+        const detailY = photo ? 1020 : Math.max(650, headlineEnd + 50);
 
-        description.forEach(word => {
-          const test = detailLine + word + ' ';
+        drawWrappedText(
+          details,
+          65,
+          detailY,
+          950,
+          60,
+          '42px Arial'
+        );
 
-          if (ctx.measureText(test).width > 930 && detailLine) {
-            ctx.fillText(detailLine, 65, detailY);
-            detailLine = word + ' ';
-            detailY += 60;
-          } else {
-            detailLine = test;
-          }
-        });
-
-        if (detailLine) ctx.fillText(detailLine, 65, detailY);
-
-        // Contact banner
+        // Contact banner.
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(65, 1150, 950, 115);
 
@@ -158,9 +183,14 @@ function FlyerEditor({ onBack, initialContent = '' }) {
 
         ctx.fillStyle = '#ffffff';
         ctx.font = '28px Arial';
-        ctx.fillText('DESIGNED BY ELECTRONIC FLYER STUDIO', 65, 1320);
+        ctx.fillText(
+          'DESIGNED BY ELECTRONIC FLYER STUDIO',
+          65,
+          1320
+        );
       };
 
+      // Draw image before the text.
       if (photo) {
         const img = new Image();
 
@@ -168,6 +198,7 @@ function FlyerEditor({ onBack, initialContent = '' }) {
           ctx.save();
 
           ctx.beginPath();
+
           if (ctx.roundRect) {
             ctx.roundRect(65, 450, 950, 480, 30);
           } else {
@@ -206,7 +237,7 @@ function FlyerEditor({ onBack, initialContent = '' }) {
     drawFlyer();
   }, [business, headline, details, contact, color, photo]);
 
-  // Generate flyer content with AI
+  // Generate flyer content with AI.
   async function generateWithChatGPT() {
     setAiError('');
     setAiReply('');
@@ -215,7 +246,9 @@ function FlyerEditor({ onBack, initialContent = '' }) {
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     if (!anonKey) {
-      setAiError('AI connection is not configured. Check your Netlify environment variable.');
+      setAiError(
+        'AI connection is not configured. Check your Netlify environment variable.'
+      );
       return;
     }
 
@@ -325,7 +358,7 @@ Use a valid six-digit HEX colour.
   }
 
   function uploadPhoto(event) {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
@@ -355,7 +388,11 @@ Use a valid six-digit HEX colour.
           ← Back to studio
         </button>
 
-        <a className="brand" href="/" aria-label="Electronic Flyer Studio home">
+        <a
+          className="brand"
+          href="/"
+          aria-label="Electronic Flyer Studio home"
+        >
           <span className="brand-mark">EF</span>
           <span>Electronic <b>Flyer Studio</b></span>
         </a>
