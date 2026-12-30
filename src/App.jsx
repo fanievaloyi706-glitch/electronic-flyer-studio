@@ -1,7 +1,60 @@
-const prompt = `
+
+import React, { useState } from 'react';
+import FlyerEditor from './FlyerEditor';
+
+const SUPABASE_URL =
+  'https://cyiwigesulxlcjbkslkb.supabase.co';
+
+const services = [
+  'Digital Flyers & Posters',
+  'Social Media Advertising',
+  'Business Promotions',
+  'Branding & Graphic Design',
+  'Online Marketing'
+];
+
+function App() {
+  const [showEditor, setShowEditor] = useState(false);
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [selectedService, setSelectedService] = useState(services[0]);
+  const [brief, setBrief] = useState('');
+  const [businessName, setBusinessName] = useState('Electronic Flyer Studio');
+  const [aiResult, setAiResult] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+  async function generateMarketingContent() {
+    if (!brief.trim()) {
+      setAiError('Please describe the campaign you want to create.');
+      return;
+    }
+
+    if (!anonKey) {
+      setAiError(
+        'Supabase configuration is missing. Please check the VITE_SUPABASE_ANON_KEY environment variable.'
+      );
+      return;
+    }
+
+    setIsGenerating(true);
+    setAiError('');
+    setAiResult('');
+
+    const prompt = `
 You are the professional marketing strategist for Electronic Flyer Studio.
 
 Create a complete, persuasive marketing campaign using the client's brief.
+
+BUSINESS NAME:
+${businessName || 'YOUR BUSINESS'}
+
+SERVICE:
+${selectedService}
+
+CLIENT'S CAMPAIGN BRIEF:
+${brief}
 
 Return the result using these exact headings:
 
@@ -32,3 +85,332 @@ Include a suggested HEX colour in this format: #00AEEF.
 
 Keep the content professional, creative and ready to use.
 `;
+
+    try {
+      const response = await fetch(
+        `${SUPABASE_URL}/functions/v1/ef-ai-copilot`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: anonKey,
+            Authorization: `Bearer ${anonKey}`
+          },
+          body: JSON.stringify({
+            messages: [
+              {
+                role: 'user',
+                content: prompt
+              }
+            ]
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || 'The AI service could not complete your request.'
+        );
+      }
+
+      if (!data.reply) {
+        throw new Error('The AI returned an empty response. Please try again.');
+      }
+
+      setAiResult(data.reply);
+    } catch (error) {
+      setAiError(
+        error.message || 'Something went wrong. Please try again.'
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  function sendCampaignToEditor() {
+    if (!aiResult) return;
+    setShowAssistant(false);
+    setShowEditor(true);
+  }
+
+  if (showEditor) {
+    return (
+      <FlyerEditor
+        onBack={() => setShowEditor(false)}
+        initialContent={aiResult}
+      />
+    );
+  }
+
+  const styles = {
+    page: {
+      minHeight: '100vh',
+      background: '#050914',
+      color: '#f4f7ff',
+      fontFamily: 'Arial, sans-serif',
+      padding: '24px 16px'
+    },
+    container: {
+      maxWidth: '1000px',
+      margin: '0 auto'
+    },
+    header: {
+      textAlign: 'center',
+      padding: '35px 10px'
+    },
+    logo: {
+      color: '#24baff',
+      fontSize: 'clamp(25px, 5vw, 40px)',
+      fontWeight: '900',
+      letterSpacing: '1px'
+    },
+    subtitle: {
+      color: '#aab8d0',
+      letterSpacing: '3px',
+      fontSize: '12px'
+    },
+    panel: {
+      background: '#101b30',
+      border: '1px solid #203958',
+      borderRadius: '16px',
+      padding: '24px',
+      marginBottom: '22px'
+    },
+    heading: {
+      color: '#31baff',
+      marginTop: 0
+    },
+    button: {
+      background: 'linear-gradient(135deg, #087ee8, #19c6ff)',
+      color: '#ffffff',
+      border: 'none',
+      borderRadius: '9px',
+      padding: '14px 22px',
+      fontWeight: 'bold',
+      cursor: 'pointer',
+      width: '100%',
+      marginTop: '12px'
+    },
+    input: {
+      width: '100%',
+      boxSizing: 'border-box',
+      padding: '13px',
+      margin: '8px 0 18px',
+      background: '#071020',
+      color: '#ffffff',
+      border: '1px solid #29466b',
+      borderRadius: '8px',
+      fontSize: '15px'
+    },
+    result: {
+      whiteSpace: 'pre-wrap',
+      lineHeight: '1.7',
+      background: '#071020',
+      padding: '18px',
+      borderRadius: '10px',
+      overflowWrap: 'anywhere'
+    }
+  };
+
+  return (
+    <div style={styles.page}>
+      <div style={styles.container}>
+
+        <header style={styles.header}>
+          <div style={styles.logo}>
+            ELECTRONIC FLYER STUDIO
+          </div>
+          <p style={styles.subtitle}>
+            YOUR CREATIVE DIGITAL MARKETING PARTNER
+          </p>
+        </header>
+
+        {!showAssistant && (
+          <>
+            <section style={styles.panel}>
+              <h1 style={styles.heading}>
+                Grow Your Business Online
+              </h1>
+              <p>
+                Powerful digital advertising, creative designs and
+                professional marketing solutions that make your
+                business stand out.
+              </p>
+
+              <button
+                style={styles.button}
+                onClick={() => setShowEditor(true)}
+              >
+                OPEN FLYER STUDIO
+              </button>
+
+              <button
+                style={styles.button}
+                onClick={() => setShowAssistant(true)}
+              >
+                OPEN AI MARKETING ASSISTANT
+              </button>
+            </section>
+
+            <section style={styles.panel}>
+              <h2 style={styles.heading}>Our Services</h2>
+
+              {services.map((service, index) => (
+                <div
+                  key={service}
+                  style={{
+                    padding: '14px 4px',
+                    borderBottom: '1px solid #263a56'
+                  }}
+                >
+                  <strong style={{ color: '#24baff' }}>
+                    {String(index + 1).padStart(2, '0')}.
+                  </strong>{' '}
+                  {service}
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+
+        {showAssistant && (
+          <section style={styles.panel}>
+            <h2 style={styles.heading}>
+              AI Marketing Assistant
+            </h2>
+
+            <p>
+              Create professional advertising campaigns with
+              your AI marketing assistant.
+            </p>
+
+            <label>Business name</label>
+            <input
+              style={styles.input}
+              value={businessName}
+              onChange={(e) => setBusinessName(e.target.value)}
+              placeholder="Enter business name"
+            />
+
+            <label>Select a service</label>
+            <select
+              style={styles.input}
+              value={selectedService}
+              onChange={(e) => setSelectedService(e.target.value)}
+            >
+              {services.map((service) => (
+                <option key={service} value={service}>
+                  {service}
+                </option>
+              ))}
+            </select>
+
+            <label>Describe your campaign</label>
+            <textarea
+              style={{
+                ...styles.input,
+                minHeight: '130px',
+                resize: 'vertical'
+              }}
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
+              placeholder="Example: Create a Facebook advertisement promoting our digital flyer design services..."
+            />
+
+            <button
+              style={styles.button}
+              onClick={generateMarketingContent}
+              disabled={isGenerating}
+            >
+              {isGenerating ? 'CREATING CAMPAIGN...' : 'GENERATE CAMPAIGN'}
+            </button>
+
+            {aiError && (
+              <p style={{ color: '#ff7777', marginTop: '16px' }}>
+                {aiError}
+              </p>
+            )}
+
+            {aiResult && (
+              <div style={{ marginTop: '25px' }}>
+                <h3 style={styles.heading}>
+                  Your Generated Campaign
+                </h3>
+
+                <div style={styles.result}>
+                  {aiResult}
+                </div>
+
+                <button
+                  style={styles.button}
+                  onClick={sendCampaignToEditor}
+                >
+                  TRANSFER CAMPAIGN TO FLYER EDITOR
+                </button>
+
+                <button
+                  style={{
+                    ...styles.button,
+                    background: '#263a56'
+                  }}
+                  onClick={() => {
+                    setAiResult('');
+                    setAiError('');
+                  }}
+                >
+                  CREATE ANOTHER CAMPAIGN
+                </button>
+              </div>
+            )}
+
+            <button
+              style={{
+                ...styles.button,
+                background: '#263a56'
+              }}
+              onClick={() => setShowAssistant(false)}
+            >
+              BACK TO HOMEPAGE
+            </button>
+          </section>
+        )}
+
+        <section style={styles.panel}>
+          <h2 style={styles.heading}>Contact Us</h2>
+          <p>Ready to promote your business?</p>
+
+          <a
+            href="https://wa.me/27624068252"
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: 'block',
+              textAlign: 'center',
+              textDecoration: 'none',
+              background: '#087ee8',
+              color: '#ffffff',
+              padding: '15px',
+              borderRadius: '9px',
+              fontWeight: 'bold'
+            }}
+          >
+            ORDER ON WHATSAPP: 062 406 8252
+          </a>
+        </section>
+
+        <footer style={{
+          textAlign: 'center',
+          color: '#8293ad',
+          padding: '20px'
+        }}>
+          © 2026 Electronic Flyer Studio
+        </footer>
+
+      </div>
+    </div>
+  );
+}
+
+export default App;
