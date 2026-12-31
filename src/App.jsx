@@ -1,6 +1,8 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import FlyerEditor from './FlyerEditor';
+import Auth from './Auth';
+import { supabase } from './supabase';
 
 const SUPABASE_URL =
   'https://cyiwigesulxlcjbkslkb.supabase.co';
@@ -14,8 +16,11 @@ const services = [
 ];
 
 function App() {
+  const [session, setSession] = useState(null);
+  const [showAuth, setShowAuth] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
+
   const [selectedService, setSelectedService] = useState(services[0]);
   const [brief, setBrief] = useState('');
   const [businessName, setBusinessName] = useState('Electronic Flyer Studio');
@@ -25,7 +30,47 @@ function App() {
 
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+  useEffect(() => {
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (mounted && !error) {
+        setSession(data.session);
+      }
+    });
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    setSession(null);
+    setShowAssistant(false);
+    setShowEditor(false);
+    setShowAuth(false);
+  }
+
   async function generateMarketingContent() {
+    if (!session) {
+      setAiError('Please sign in to use the AI Marketing Assistant.');
+      return;
+    }
+
     if (!brief.trim()) {
       setAiError('Please describe the campaign you want to create.');
       return;
@@ -94,7 +139,7 @@ Keep the content professional, creative and ready to use.
           headers: {
             'Content-Type': 'application/json',
             apikey: anonKey,
-            Authorization: `Bearer ${anonKey}`
+            Authorization: `Bearer ${session.access_token}`
           },
           body: JSON.stringify({
             messages: [
@@ -133,6 +178,18 @@ Keep the content professional, creative and ready to use.
     if (!aiResult) return;
     setShowAssistant(false);
     setShowEditor(true);
+  }
+
+  if (showAuth) {
+    return (
+      <Auth
+        onBack={() => setShowAuth(false)}
+        onAuthSuccess={(newSession) => {
+          setSession(newSession);
+          setShowAuth(false);
+        }}
+      />
+    );
   }
 
   if (showEditor) {
@@ -226,6 +283,29 @@ Keep the content professional, creative and ready to use.
             YOUR CREATIVE DIGITAL MARKETING PARTNER
           </p>
         </header>
+
+        <section style={styles.panel}>
+          {session ? (
+            <>
+              <h2 style={styles.heading}>Welcome to Electronic Flyer Studio</h2>
+              <p>Signed in as: {session.user.email}</p>
+              <button style={styles.button} onClick={handleLogout}>
+                SIGN OUT
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 style={styles.heading}>Customer Account</h2>
+              <p>Sign in or create an account to access your marketing tools.</p>
+              <button
+                style={styles.button}
+                onClick={() => setShowAuth(true)}
+              >
+                CUSTOMER LOGIN / CREATE ACCOUNT
+              </button>
+            </>
+          )}
+        </section>
 
         {!showAssistant && (
           <>
