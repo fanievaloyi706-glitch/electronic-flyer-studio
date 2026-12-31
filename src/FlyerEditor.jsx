@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const SUPABASE_URL = 'https://cyiwigesulxlcjbkslkb.supabase.co';
 const FUNCTION_NAME = 'src-EFCopilot-jsx';
+const IMAGE_FUNCTION_NAME = 'src-EFImageGenerator-jsx';
 
 function FlyerEditor({ onBack, initialContent = '' }) {
   const canvasRef = useRef(null);
@@ -19,6 +20,11 @@ function FlyerEditor({ onBack, initialContent = '' }) {
   const [aiError, setAiError] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState(null);
+
+  const [imagePrompt, setImagePrompt] = useState('');
+  const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const [imageMessage, setImageMessage] = useState('');
 
   function getSection(content, heading, nextHeadings = []) {
     const escapeRegex = value =>
@@ -40,13 +46,39 @@ function FlyerEditor({ onBack, initialContent = '' }) {
   useEffect(() => {
     if (!initialContent) return;
 
-    const businessName = getSection(initialContent, 'BUSINESS NAME', ['ATTENTION-GRABBING HEADLINE']);
-    const newHeadline = getSection(initialContent, 'ATTENTION-GRABBING HEADLINE', ['CAMPAIGN MESSAGE']);
-    const newDetails = getSection(initialContent, 'CAMPAIGN MESSAGE', ['SOCIAL MEDIA CAPTION']);
-    const newContact = getSection(initialContent, 'CALL TO ACTION', ['HASHTAGS']);
-    const designDirection = getSection(initialContent, 'DESIGN DIRECTION');
+    const businessName = getSection(
+      initialContent,
+      'BUSINESS NAME',
+      ['ATTENTION-GRABBING HEADLINE']
+    );
 
-    if (businessName && businessName.toUpperCase() !== 'YOUR BUSINESS') setBusiness(businessName);
+    const newHeadline = getSection(
+      initialContent,
+      'ATTENTION-GRABBING HEADLINE',
+      ['CAMPAIGN MESSAGE']
+    );
+
+    const newDetails = getSection(
+      initialContent,
+      'CAMPAIGN MESSAGE',
+      ['SOCIAL MEDIA CAPTION']
+    );
+
+    const newContact = getSection(
+      initialContent,
+      'CALL TO ACTION',
+      ['HASHTAGS']
+    );
+
+    const designDirection = getSection(
+      initialContent,
+      'DESIGN DIRECTION'
+    );
+
+    if (businessName && businessName.toUpperCase() !== 'YOUR BUSINESS') {
+      setBusiness(businessName);
+    }
+
     if (newHeadline) setHeadline(newHeadline);
     if (newDetails) setDetails(newDetails);
     if (newContact) setContact(newContact);
@@ -102,7 +134,11 @@ function FlyerEditor({ onBack, initialContent = '' }) {
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    drawWrappedText(business.toUpperCase(), 65, 110, 950, 65, 'bold 52px Arial');
+
+    drawWrappedText(
+      business.toUpperCase(),
+      65, 110, 950, 65, 'bold 52px Arial'
+    );
 
     const headlineEnd = drawWrappedText(
       headline.toUpperCase(),
@@ -111,9 +147,15 @@ function FlyerEditor({ onBack, initialContent = '' }) {
 
     const drawText = () => {
       ctx.fillStyle = '#ffffff';
-      const detailY = photo ? 1020 : Math.max(650, headlineEnd + 50);
 
-      drawWrappedText(details, 65, detailY, 950, 60, '42px Arial');
+      const detailY = photo
+        ? 1020
+        : Math.max(650, headlineEnd + 50);
+
+      drawWrappedText(
+        details,
+        65, detailY, 950, 60, '42px Arial'
+      );
 
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(65, 1150, 950, 115);
@@ -124,7 +166,10 @@ function FlyerEditor({ onBack, initialContent = '' }) {
 
       ctx.fillStyle = '#ffffff';
       ctx.font = '28px Arial';
-      ctx.fillText('DESIGNED BY ELECTRONIC FLYER STUDIO', 65, 1320);
+      ctx.fillText(
+        'DESIGNED BY ELECTRONIC FLYER STUDIO',
+        65, 1320
+      );
     };
 
     if (photo) {
@@ -142,7 +187,11 @@ function FlyerEditor({ onBack, initialContent = '' }) {
 
         ctx.clip();
 
-        const scale = Math.max(950 / img.width, 480 / img.height);
+        const scale = Math.max(
+          950 / img.width,
+          480 / img.height
+        );
+
         const iw = img.width * scale;
         const ih = img.height * scale;
 
@@ -173,7 +222,7 @@ function FlyerEditor({ onBack, initialContent = '' }) {
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     if (!anonKey) {
-      setAiError('AI connection is not configured. Check your Netlify environment variable VITE_SUPABASE_ANON_KEY.');
+      setAiError('AI connection is not configured. Check VITE_SUPABASE_ANON_KEY in Netlify.');
       return;
     }
 
@@ -227,26 +276,24 @@ Use a valid six-digit HEX colour.
       );
 
       const responseText = await response.text();
-
       let data;
+
       try {
         data = JSON.parse(responseText);
       } catch {
         throw new Error(
-          `Supabase returned an unreadable response (HTTP ${response.status}).`
+          `Unreadable Supabase response (HTTP ${response.status}).`
         );
       }
 
       if (!response.ok || data.error) {
         throw new Error(
-          data.error || data.message || `Supabase error: HTTP ${response.status}`
+          data.error || data.message || `HTTP ${response.status}`
         );
       }
 
       if (!data.reply || typeof data.reply !== 'string') {
-        throw new Error(
-          'The function responded, but did not return a "reply" field. The Edge Function response needs checking.'
-        );
+        throw new Error('The function did not return a reply field.');
       }
 
       const cleaned = data.reply
@@ -272,14 +319,7 @@ Use a valid six-digit HEX colour.
 
     } catch (error) {
       console.error('Flyer AI error:', error);
-
-      if (error instanceof TypeError && error.message === 'Failed to fetch') {
-        setAiError(
-          'Could not reach Supabase. This may be a CORS problem or the Edge Function may not be deployed. We need to check the Supabase function settings and code.'
-        );
-      } else {
-        setAiError(error.message || 'Unable to connect to AI.');
-      }
+      setAiError(error.message || 'Unable to connect to AI.');
     } finally {
       setAiLoading(false);
     }
@@ -303,12 +343,99 @@ Use a valid six-digit HEX colour.
     setAiReply('AI content successfully applied to your flyer!');
   }
 
+  async function generateImage() {
+    setImageError('');
+    setImageMessage('');
+
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+    if (!anonKey) {
+      setImageError('Supabase is not configured. Check VITE_SUPABASE_ANON_KEY.');
+      return;
+    }
+
+    if (!imagePrompt.trim()) {
+      setImageError('Describe the picture you want to create first.');
+      return;
+    }
+
+    setImageLoading(true);
+
+    try {
+      const response = await fetch(
+        `${SUPABASE_URL}/functions/v1/${IMAGE_FUNCTION_NAME}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': anonKey,
+            'Authorization': `Bearer ${anonKey}`
+          },
+          body: JSON.stringify({
+            prompt: imagePrompt.trim()
+          })
+        }
+      );
+
+      const responseText = await response.text();
+      let data;
+
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          `Unreadable image-generator response (HTTP ${response.status}).`
+        );
+      }
+
+      if (!response.ok || data.error) {
+        throw new Error(
+          data.error || data.message || `Image generator error: HTTP ${response.status}`
+        );
+      }
+
+      if (
+        !data.image ||
+        typeof data.image !== 'string' ||
+        !data.image.startsWith('data:image/')
+      ) {
+        throw new Error(
+          'The image function did not return an image. Check its response code.'
+        );
+      }
+
+      setPhoto(data.image);
+      setImageMessage('Your AI picture has been added to the flyer!');
+
+    } catch (error) {
+      console.error('AI image error:', error);
+      setImageError(error.message || 'Unable to generate the image.');
+    } finally {
+      setImageLoading(false);
+    }
+  }
+
   function uploadPhoto(event) {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    if (!file.type.startsWith('image/')) {
+      setImageError('Please select an image file.');
+      return;
+    }
+
     const reader = new FileReader();
-    reader.onload = () => setPhoto(reader.result);
+
+    reader.onload = () => {
+      setPhoto(reader.result);
+      setImageError('');
+      setImageMessage('Your uploaded picture has been added.');
+    };
+
+    reader.onerror = () => {
+      setImageError('Could not read that image. Please try another.');
+    };
+
     reader.readAsDataURL(file);
   }
 
@@ -432,32 +559,147 @@ Use a valid six-digit HEX colour.
             )}
           </div>
 
+          <div style={{
+            padding: '18px',
+            marginBottom: '22px',
+            borderRadius: '16px',
+            background: '#07172c',
+            border: '1px solid #087bff',
+            color: '#ffffff'
+          }}>
+            <h2 style={{ marginTop: 0, fontSize: '20px' }}>
+              🎨 AI Picture Generator
+            </h2>
+
+            <p style={{ fontSize: '13px', lineHeight: 1.6 }}>
+              Describe the picture you want on your flyer.
+              AI will create it and add it to your preview.
+            </p>
+
+            <textarea
+              value={imagePrompt}
+              onChange={e => setImagePrompt(e.target.value)}
+              placeholder="Example: A luxury black and blue advertisement background with glowing electric blue lights and a modern smartphone..."
+              rows="4"
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '12px',
+                borderRadius: '9px',
+                border: '1px solid #49617e',
+                background: '#ffffff',
+                color: '#111827',
+                font: 'inherit',
+                marginBottom: '12px'
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={generateImage}
+              disabled={imageLoading}
+              style={{
+                width: '100%',
+                padding: '13px',
+                border: 0,
+                borderRadius: '9px',
+                background: '#087bff',
+                color: '#ffffff',
+                fontWeight: 'bold',
+                cursor: imageLoading ? 'wait' : 'pointer',
+                opacity: imageLoading ? 0.7 : 1
+              }}
+            >
+              {imageLoading ? 'Creating your picture...' : 'Generate AI Picture'}
+            </button>
+
+            {imageError && (
+              <p role="alert" style={{ color: '#ff9b9b', fontSize: '13px' }}>
+                {imageError}
+              </p>
+            )}
+
+            {imageMessage && (
+              <p role="status" style={{ color: '#a8f0c6', fontSize: '13px' }}>
+                {imageMessage}
+              </p>
+            )}
+
+            {photo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoto(null);
+                  setImageMessage('Picture removed from the flyer.');
+                }}
+                style={{
+                  width: '100%',
+                  marginTop: '10px',
+                  padding: '11px',
+                  border: '1px solid #49617e',
+                  borderRadius: '9px',
+                  background: '#10243d',
+                  color: '#ffffff',
+                  cursor: 'pointer'
+                }}
+              >
+                Remove current picture
+              </button>
+            )}
+
+            <p style={{ fontSize: '11px', color: '#b8c7dc', lineHeight: 1.5 }}>
+              AI picture generation requires available OpenAI API credits.
+              Uploading your own picture does not require AI credits.
+            </p>
+          </div>
+
           <div className="editor-fields">
             <label>
               <span>Business name</span>
-              <input value={business} onChange={e => setBusiness(e.target.value)} placeholder="Your business" />
+              <input
+                value={business}
+                onChange={e => setBusiness(e.target.value)}
+                placeholder="Your business"
+              />
             </label>
 
             <label>
               <span>Headline</span>
-              <input value={headline} onChange={e => setHeadline(e.target.value)} placeholder="Special offer!" />
+              <input
+                value={headline}
+                onChange={e => setHeadline(e.target.value)}
+                placeholder="Special offer!"
+              />
             </label>
 
             <label>
               <span>Promotion details</span>
-              <textarea value={details} onChange={e => setDetails(e.target.value)} placeholder="Describe your offer" rows="4" />
+              <textarea
+                value={details}
+                onChange={e => setDetails(e.target.value)}
+                placeholder="Describe your offer"
+                rows="4"
+              />
             </label>
 
             <label>
               <span>Contact details</span>
-              <input value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone or website" />
+              <input
+                value={contact}
+                onChange={e => setContact(e.target.value)}
+                placeholder="Phone or website"
+              />
             </label>
 
             <div className="editor-row">
               <label>
                 <span>Accent colour</span>
                 <span className="colour-control">
-                  <input type="color" value={color} onChange={e => setColor(e.target.value)} />
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={e => setColor(e.target.value)}
+                  />
                   <b>{color.toUpperCase()}</b>
                 </span>
               </label>
@@ -467,8 +709,14 @@ Use a valid six-digit HEX colour.
               <span>Business photograph</span>
               <span className="upload-box">
                 <b>{photo ? 'Change image' : 'Upload image'}</b>
-                <small>{photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}</small>
-                <input type="file" accept="image/*" onChange={uploadPhoto} />
+                <small>
+                  {photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}
+                </small>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={uploadPhoto}
+                />
               </span>
             </label>
           </div>
