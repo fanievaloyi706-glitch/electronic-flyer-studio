@@ -1,8 +1,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const SUPABASE_URL =
-  'https://cyiwigesulxlcjbkslkb.supabase.co';
+const SUPABASE_URL = 'https://cyiwigesulxlcjbkslkb.supabase.co';
+const FUNCTION_NAME = 'src-EFCopilot-jsx';
 
 function FlyerEditor({ onBack, initialContent = '' }) {
   const canvasRef = useRef(null);
@@ -20,7 +20,6 @@ function FlyerEditor({ onBack, initialContent = '' }) {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState(null);
 
-  // Extract campaign sections safely.
   function getSection(content, heading, nextHeadings = []) {
     const escapeRegex = value =>
       value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -35,61 +34,29 @@ function FlyerEditor({ onBack, initialContent = '' }) {
     );
 
     const match = content.match(pattern);
-
-    return match
-      ? match[1].trim().replace(/^["']|["']$/g, '')
-      : '';
+    return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
   }
 
-  // Receive campaign from Marketing Assistant.
   useEffect(() => {
     if (!initialContent) return;
 
-    const businessName = getSection(
-      initialContent,
-      'BUSINESS NAME',
-      ['ATTENTION-GRABBING HEADLINE']
-    );
+    const businessName = getSection(initialContent, 'BUSINESS NAME', ['ATTENTION-GRABBING HEADLINE']);
+    const newHeadline = getSection(initialContent, 'ATTENTION-GRABBING HEADLINE', ['CAMPAIGN MESSAGE']);
+    const newDetails = getSection(initialContent, 'CAMPAIGN MESSAGE', ['SOCIAL MEDIA CAPTION']);
+    const newContact = getSection(initialContent, 'CALL TO ACTION', ['HASHTAGS']);
+    const designDirection = getSection(initialContent, 'DESIGN DIRECTION');
 
-    const newHeadline = getSection(
-      initialContent,
-      'ATTENTION-GRABBING HEADLINE',
-      ['CAMPAIGN MESSAGE']
-    );
-
-    const newDetails = getSection(
-      initialContent,
-      'CAMPAIGN MESSAGE',
-      ['SOCIAL MEDIA CAPTION']
-    );
-
-    const newContact = getSection(
-      initialContent,
-      'CALL TO ACTION',
-      ['HASHTAGS']
-    );
-
-    const designDirection = getSection(
-      initialContent,
-      'DESIGN DIRECTION'
-    );
-
-    if (businessName && businessName.toUpperCase() !== 'YOUR BUSINESS') {
-      setBusiness(businessName);
-    }
-
+    if (businessName && businessName.toUpperCase() !== 'YOUR BUSINESS') setBusiness(businessName);
     if (newHeadline) setHeadline(newHeadline);
     if (newDetails) setDetails(newDetails);
     if (newContact) setContact(newContact);
 
     const hexColor = designDirection.match(/#[0-9a-fA-F]{6}/);
-
     if (hexColor) setColor(hexColor[0]);
 
     setAiReply('Campaign successfully transferred to your flyer editor.');
   }, [initialContent]);
 
-  // Draw live flyer preview.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -102,8 +69,7 @@ function FlyerEditor({ onBack, initialContent = '' }) {
 
     const drawWrappedText = (text, x, y, maxWidth, lineHeight, font) => {
       ctx.font = font;
-
-      const words = text.split(/\s+/);
+      const words = String(text).split(/\s+/);
       let line = '';
       let currentY = y;
 
@@ -120,124 +86,85 @@ function FlyerEditor({ onBack, initialContent = '' }) {
       });
 
       if (line) ctx.fillText(line, x, currentY);
-
       return currentY + lineHeight;
     };
 
-    const drawFlyer = () => {
-      const gradient = ctx.createLinearGradient(0, 0, w, h);
-      gradient.addColorStop(0, '#050914');
-      gradient.addColorStop(1, color);
+    const gradient = ctx.createLinearGradient(0, 0, w, h);
+    gradient.addColorStop(0, '#050914');
+    gradient.addColorStop(1, color);
 
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.07)';
-      ctx.beginPath();
-      ctx.arc(950, 120, 280, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.beginPath();
+    ctx.arc(950, 120, 280, 0, Math.PI * 2);
+    ctx.fill();
 
-      // Business name.
+    ctx.fillStyle = '#ffffff';
+    drawWrappedText(business.toUpperCase(), 65, 110, 950, 65, 'bold 52px Arial');
+
+    const headlineEnd = drawWrappedText(
+      headline.toUpperCase(),
+      65, 290, 950, 115, 'bold 105px Arial'
+    );
+
+    const drawText = () => {
       ctx.fillStyle = '#ffffff';
-      drawWrappedText(
-        business.toUpperCase(),
-        65,
-        110,
-        950,
-        65,
-        'bold 52px Arial'
-      );
+      const detailY = photo ? 1020 : Math.max(650, headlineEnd + 50);
 
-      // Headline.
+      drawWrappedText(details, 65, detailY, 950, 60, '42px Arial');
+
       ctx.fillStyle = '#ffffff';
-      const headlineEnd = drawWrappedText(
-        headline.toUpperCase(),
-        65,
-        290,
-        950,
-        115,
-        'bold 105px Arial'
-      );
+      ctx.fillRect(65, 1150, 950, 115);
 
-      const drawText = () => {
-        ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = color;
+      ctx.font = 'bold 42px Arial';
+      ctx.fillText(contact.slice(0, 32), 95, 1220);
 
-        const detailY = photo ? 1020 : Math.max(650, headlineEnd + 50);
-
-        drawWrappedText(
-          details,
-          65,
-          detailY,
-          950,
-          60,
-          '42px Arial'
-        );
-
-        // Contact banner.
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(65, 1150, 950, 115);
-
-        ctx.fillStyle = color;
-        ctx.font = 'bold 42px Arial';
-        ctx.fillText(contact.slice(0, 32), 95, 1220);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '28px Arial';
-        ctx.fillText(
-          'DESIGNED BY ELECTRONIC FLYER STUDIO',
-          65,
-          1320
-        );
-      };
-
-      // Draw image before the text.
-      if (photo) {
-        const img = new Image();
-
-        img.onload = () => {
-          ctx.save();
-
-          ctx.beginPath();
-
-          if (ctx.roundRect) {
-            ctx.roundRect(65, 450, 950, 480, 30);
-          } else {
-            ctx.rect(65, 450, 950, 480);
-          }
-
-          ctx.clip();
-
-          const scale = Math.max(
-            950 / img.width,
-            480 / img.height
-          );
-
-          const iw = img.width * scale;
-          const ih = img.height * scale;
-
-          ctx.drawImage(
-            img,
-            (950 - iw) / 2 + 65,
-            (480 - ih) / 2 + 450,
-            iw,
-            ih
-          );
-
-          ctx.restore();
-          drawText();
-        };
-
-        img.onerror = drawText;
-        img.src = photo;
-      } else {
-        drawText();
-      }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '28px Arial';
+      ctx.fillText('DESIGNED BY ELECTRONIC FLYER STUDIO', 65, 1320);
     };
 
-    drawFlyer();
+    if (photo) {
+      const img = new Image();
+
+      img.onload = () => {
+        ctx.save();
+        ctx.beginPath();
+
+        if (ctx.roundRect) {
+          ctx.roundRect(65, 450, 950, 480, 30);
+        } else {
+          ctx.rect(65, 450, 950, 480);
+        }
+
+        ctx.clip();
+
+        const scale = Math.max(950 / img.width, 480 / img.height);
+        const iw = img.width * scale;
+        const ih = img.height * scale;
+
+        ctx.drawImage(
+          img,
+          (950 - iw) / 2 + 65,
+          (480 - ih) / 2 + 450,
+          iw,
+          ih
+        );
+
+        ctx.restore();
+        drawText();
+      };
+
+      img.onerror = drawText;
+      img.src = photo;
+    } else {
+      drawText();
+    }
   }, [business, headline, details, contact, color, photo]);
 
-  // Generate flyer content with AI.
   async function generateWithChatGPT() {
     setAiError('');
     setAiReply('');
@@ -246,9 +173,7 @@ function FlyerEditor({ onBack, initialContent = '' }) {
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     if (!anonKey) {
-      setAiError(
-        'AI connection is not configured. Check your Netlify environment variable.'
-      );
+      setAiError('AI connection is not configured. Check your Netlify environment variable VITE_SUPABASE_ANON_KEY.');
       return;
     }
 
@@ -282,13 +207,13 @@ Use a valid six-digit HEX colour.
 
     try {
       const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/ef-ai-copilot`,
+        `${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            apikey: anonKey,
-            Authorization: `Bearer ${anonKey}`
+            'apikey': anonKey,
+            'Authorization': `Bearer ${anonKey}`
           },
           body: JSON.stringify({
             messages: [
@@ -301,14 +226,27 @@ Use a valid six-digit HEX colour.
         }
       );
 
-      const data = await response.json();
+      const responseText = await response.text();
 
-      if (!response.ok || data.error) {
-        throw new Error(data.error || 'AI generation failed.');
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          `Supabase returned an unreadable response (HTTP ${response.status}).`
+        );
       }
 
-      if (!data.reply) {
-        throw new Error('The AI returned an empty response.');
+      if (!response.ok || data.error) {
+        throw new Error(
+          data.error || data.message || `Supabase error: HTTP ${response.status}`
+        );
+      }
+
+      if (!data.reply || typeof data.reply !== 'string') {
+        throw new Error(
+          'The function responded, but did not return a "reply" field. The Edge Function response needs checking.'
+        );
       }
 
       const cleaned = data.reply
@@ -320,7 +258,7 @@ Use a valid six-digit HEX colour.
       const end = cleaned.lastIndexOf('}');
 
       if (start === -1 || end === -1) {
-        throw new Error('The AI response could not be read.');
+        throw new Error('The AI response could not be read as JSON.');
       }
 
       const result = JSON.parse(cleaned.slice(start, end + 1));
@@ -333,7 +271,15 @@ Use a valid six-digit HEX colour.
       setAiReply('Your flyer content is ready!');
 
     } catch (error) {
-      setAiError(error.message || 'Unable to connect to AI.');
+      console.error('Flyer AI error:', error);
+
+      if (error instanceof TypeError && error.message === 'Failed to fetch') {
+        setAiError(
+          'Could not reach Supabase. This may be a CORS problem or the Edge Function may not be deployed. We need to check the Supabase function settings and code.'
+        );
+      } else {
+        setAiError(error.message || 'Unable to connect to AI.');
+      }
     } finally {
       setAiLoading(false);
     }
@@ -362,7 +308,6 @@ Use a valid six-digit HEX colour.
     if (!file) return;
 
     const reader = new FileReader();
-
     reader.onload = () => setPhoto(reader.result);
     reader.readAsDataURL(file);
   }
@@ -380,28 +325,16 @@ Use a valid six-digit HEX colour.
   return (
     <div className="studio-page">
       <header className="studio-header">
-        <button
-          type="button"
-          className="studio-back"
-          onClick={onBack}
-        >
+        <button type="button" className="studio-back" onClick={onBack}>
           ← Back to studio
         </button>
 
-        <a
-          className="brand"
-          href="/"
-          aria-label="Electronic Flyer Studio home"
-        >
+        <a className="brand" href="/" aria-label="Electronic Flyer Studio home">
           <span className="brand-mark">EF</span>
           <span>Electronic <b>Flyer Studio</b></span>
         </a>
 
-        <button
-          type="button"
-          className="download-button"
-          onClick={downloadFlyer}
-        >
+        <button type="button" className="download-button" onClick={downloadFlyer}>
           Download <span>↓</span>
         </button>
       </header>
@@ -502,50 +435,29 @@ Use a valid six-digit HEX colour.
           <div className="editor-fields">
             <label>
               <span>Business name</span>
-              <input
-                value={business}
-                onChange={e => setBusiness(e.target.value)}
-                placeholder="Your business"
-              />
+              <input value={business} onChange={e => setBusiness(e.target.value)} placeholder="Your business" />
             </label>
 
             <label>
               <span>Headline</span>
-              <input
-                value={headline}
-                onChange={e => setHeadline(e.target.value)}
-                placeholder="Special offer!"
-              />
+              <input value={headline} onChange={e => setHeadline(e.target.value)} placeholder="Special offer!" />
             </label>
 
             <label>
               <span>Promotion details</span>
-              <textarea
-                value={details}
-                onChange={e => setDetails(e.target.value)}
-                placeholder="Describe your offer"
-                rows="4"
-              />
+              <textarea value={details} onChange={e => setDetails(e.target.value)} placeholder="Describe your offer" rows="4" />
             </label>
 
             <label>
               <span>Contact details</span>
-              <input
-                value={contact}
-                onChange={e => setContact(e.target.value)}
-                placeholder="Phone or website"
-              />
+              <input value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone or website" />
             </label>
 
             <div className="editor-row">
               <label>
                 <span>Accent colour</span>
                 <span className="colour-control">
-                  <input
-                    type="color"
-                    value={color}
-                    onChange={e => setColor(e.target.value)}
-                  />
+                  <input type="color" value={color} onChange={e => setColor(e.target.value)} />
                   <b>{color.toUpperCase()}</b>
                 </span>
               </label>
@@ -555,14 +467,8 @@ Use a valid six-digit HEX colour.
               <span>Business photograph</span>
               <span className="upload-box">
                 <b>{photo ? 'Change image' : 'Upload image'}</b>
-                <small>
-                  {photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}
-                </small>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={uploadPhoto}
-                />
+                <small>{photo ? 'Image selected' : 'PNG or JPG · Best 1200 × 1200'}</small>
+                <input type="file" accept="image/*" onChange={uploadPhoto} />
               </span>
             </label>
           </div>
