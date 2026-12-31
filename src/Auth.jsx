@@ -29,7 +29,8 @@ function Auth({ onBack, onAuthSuccess }) {
           email,
           password,
           options: {
-            emailRedirectTo: window.location.origin
+            emailRedirectTo:
+              'https://fanievaloyi706-glitch.github.io/electronic-flyer-studio/'
           }
         });
       }
