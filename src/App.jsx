@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import FlyerEditor from './FlyerEditor';
 import Auth from './Auth';
 import { supabase } from './supabase';
+import './style.css';
 
-const SUPABASE_URL =
-  'https://cyiwigesulxlcjbkslkb.supabase.co';
+const SUPABASE_URL = 'https://cyiwigesulxlcjbkslkb.supabase.co';
+const FUNCTION_NAME = 'src-EFCopilot-jsx';
 
 const services = [
   'Digital Flyers & Posters',
@@ -77,9 +78,7 @@ function App() {
     }
 
     if (!anonKey) {
-      setAiError(
-        'Supabase configuration is missing. Please check the VITE_SUPABASE_ANON_KEY environment variable.'
-      );
+      setAiError('Missing VITE_SUPABASE_ANON_KEY environment variable.');
       return;
     }
 
@@ -129,17 +128,18 @@ Describe the recommended flyer design, layout, imagery and colours.
 Include a suggested HEX colour in this format: #00AEEF.
 
 Keep the content professional, creative and ready to use.
+Do not invent prices, phone numbers, addresses or business facts.
 `;
 
     try {
       const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/ef-ai-copilot`,
+        `${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            apikey: anonKey,
-            Authorization: `Bearer ${session.access_token}`
+            'apikey': anonKey,
+            'Authorization': `Bearer ${session.access_token}`
           },
           body: JSON.stringify({
             messages: [
@@ -152,23 +152,43 @@ Keep the content professional, creative and ready to use.
         }
       );
 
-      const data = await response.json();
+      const responseText = await response.text();
 
-      if (!response.ok) {
+      let data;
+
+      try {
+        data = JSON.parse(responseText);
+      } catch {
         throw new Error(
-          data.error || 'The AI service could not complete your request.'
+          `Supabase returned an unreadable response. HTTP ${response.status}.`
         );
       }
 
-      if (!data.reply) {
-        throw new Error('The AI returned an empty response. Please try again.');
+      if (!response.ok || data.error) {
+        throw new Error(
+          data.error || data.message ||
+          `AI service error. HTTP ${response.status}.`
+        );
+      }
+
+      if (!data.reply || typeof data.reply !== 'string') {
+        throw new Error(
+          'The function responded, but did not return a reply. We need to check its Edge Function code.'
+        );
       }
 
       setAiResult(data.reply);
+
     } catch (error) {
-      setAiError(
-        error.message || 'Something went wrong. Please try again.'
-      );
+      console.error('Marketing Assistant error:', error);
+
+      if (error instanceof TypeError && error.message === 'Failed to fetch') {
+        setAiError(
+          'Cannot reach the Supabase AI function. Check its deployment and CORS configuration.'
+        );
+      } else {
+        setAiError(error.message || 'Something went wrong. Please try again.');
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -310,9 +330,7 @@ Keep the content professional, creative and ready to use.
         {!showAssistant && (
           <>
             <section style={styles.panel}>
-              <h1 style={styles.heading}>
-                Grow Your Business Online
-              </h1>
+              <h1 style={styles.heading}>Grow Your Business Online</h1>
               <p>
                 Powerful digital advertising, creative designs and
                 professional marketing solutions that make your
@@ -357,9 +375,7 @@ Keep the content professional, creative and ready to use.
 
         {showAssistant && (
           <section style={styles.panel}>
-            <h2 style={styles.heading}>
-              AI Marketing Assistant
-            </h2>
+            <h2 style={styles.heading}>AI Marketing Assistant</h2>
 
             <p>
               Create professional advertising campaigns with
@@ -396,7 +412,7 @@ Keep the content professional, creative and ready to use.
               }}
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
-              placeholder="Example: Create a Facebook advertisement promoting our digital flyer design services..."
+              placeholder="Describe the campaign you want to create..."
             />
 
             <button
@@ -408,16 +424,14 @@ Keep the content professional, creative and ready to use.
             </button>
 
             {aiError && (
-              <p style={{ color: '#ff7777', marginTop: '16px' }}>
+              <p role="alert" style={{ color: '#ff7777', marginTop: '16px' }}>
                 {aiError}
               </p>
             )}
 
             {aiResult && (
               <div style={{ marginTop: '25px' }}>
-                <h3 style={styles.heading}>
-                  Your Generated Campaign
-                </h3>
+                <h3 style={styles.heading}>Your Generated Campaign</h3>
 
                 <div style={styles.result}>
                   {aiResult}
